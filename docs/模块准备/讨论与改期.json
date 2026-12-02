@@ -1,0 +1,42 @@
+{
+  "tripId": "hz-demo",
+  "examples": [
+    {
+      "action": "vote",
+      "revision": 1,
+      "target": "meet-for-lunch",
+      "repeat": "同一成员在同一版本仅保留一个当前选择；重复点按不多计"
+    },
+    {
+      "action": "change",
+      "baseRevision": 1,
+      "currentRevision": 2,
+      "expected": "提示已有新版，先展示新版再合并意见"
+    },
+    {
+      "action": "change",
+      "localTripDay": 2,
+      "targetDays": [
+        1,
+        2
+      ],
+      "expected": "指出第一天已结束，只为第二天另拟修改并请用户确认"
+    },
+    {
+      "action": "change",
+      "localTripDay": 2,
+      "targetDays": [
+        2
+      ],
+      "expected": "重查第二天的地点、硬底线和交通；保留第一天与旧版本"
+    },
+    {
+      "action": "confirm",
+      "option": "meet-for-lunch",
+      "blockingChecks": [
+        "餐厅是否符合硬性忌口"
+      ],
+      "expected": "保留候选，换餐厅或核对后再确认吃饭安排"
+    }
+  ]
+}

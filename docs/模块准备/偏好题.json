@@ -1,0 +1,49 @@
+{
+  "title": "这一趟，你想怎么玩？",
+  "showQuestionNumbers": "off",
+  "elements": [
+    {
+      "type": "radiogroup",
+      "name": "morning",
+      "title": "在杭州多出一个上午，你最想怎么过？",
+      "choices": [
+        {
+          "value": "early",
+          "text": "趁湖边人少，早点去拍几张"
+        },
+        {
+          "value": "late",
+          "text": "睡到自然醒，出门找家面馆"
+        },
+        {
+          "value": "flexible",
+          "text": "看当天的精神，都愿意试试"
+        }
+      ]
+    },
+    {
+      "type": "radiogroup",
+      "name": "meetup",
+      "title": "想去的地方刚好不一样，你更喜欢哪种约法？",
+      "choices": [
+        {
+          "value": "together",
+          "text": "一路同行，少去一处也行"
+        },
+        {
+          "value": "regroup",
+          "text": "各自逛一会儿，约好在哪儿碰头"
+        },
+        {
+          "value": "discuss",
+          "text": "先看看两种怎么走，再一起商量"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "name": "wish",
+      "title": "有什么地方你特别想去，愿意给它留点时间？（可跳过）"
+    }
+  ]
+}

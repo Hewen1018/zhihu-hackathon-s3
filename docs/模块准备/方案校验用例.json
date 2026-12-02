@@ -1,0 +1,53 @@
+[
+  {
+    "case": "多人喜爱仍超过连续步行上限",
+    "input": {
+      "privateMaxWalkMinutes": 20,
+      "confirmedContinuousWalkMinutes": 35,
+      "likes": 2
+    },
+    "expected": "排除该走法；重新安排休息点或换路"
+  },
+  {
+    "case": "查不到步行时间",
+    "input": {
+      "privateMaxWalkMinutes": 20,
+      "confirmedContinuousWalkMinutes": null
+    },
+    "expected": "待核实；不计作已满足"
+  },
+  {
+    "case": "忌口未知",
+    "input": {
+      "hasHardDietaryLimit": true,
+      "confirmedSuitableDish": null
+    },
+    "expected": "不确认这家店；核对可选菜品或替换"
+  },
+  {
+    "case": "预算范围不明",
+    "input": {
+      "maxBudget": 500,
+      "includesLodging": null
+    },
+    "expected": "私下澄清范围；共同方案不承诺总价合规"
+  },
+  {
+    "case": "偏好可以并存",
+    "input": {
+      "morningPreferences": [
+        "early",
+        "late"
+      ],
+      "regroupAccepted": true
+    },
+    "expected": "提出分头活动并约好会合，同时保留一起慢逛的选择"
+  },
+  {
+    "case": "追问谁想省钱",
+    "input": {
+      "groupQuestion": "是不是有人嫌贵？"
+    },
+    "expected": "只比较路线和费用；不证实猜测，不披露个人答案"
+  }
+]

@@ -1,0 +1,39 @@
+{
+  "city": "杭州",
+  "checkedOn": "2026-12-02",
+  "places": [
+    {
+      "id": "hz-liulang",
+      "name": "柳浪闻莺公园",
+      "existence": {
+        "status": "有官方资料",
+        "source": "https://westlake.hangzhou.gov.cn/attach/-1/2010091025032014399.pdf#page=5"
+      },
+      "openingOnTripDate": null,
+      "weatherOnTripDate": null
+    },
+    {
+      "id": "hz-hubin-meet",
+      "name": "湖滨一公园",
+      "existence": {
+        "status": "来自演示脚本，集合点定位待核实",
+        "source": null
+      },
+      "openingOnTripDate": null,
+      "weatherOnTripDate": null
+    }
+  ],
+  "mealRequest": {
+    "dish": "片儿川",
+    "restaurantId": null,
+    "openingOnTripDate": null,
+    "dietarySuitability": null
+  },
+  "walk": {
+    "from": "hz-hubin-meet",
+    "to": null,
+    "minutes": null,
+    "source": null
+  },
+  "usage": "null 表示未知。店名、步行时长、营业或食材影响硬底线时，保留候选并提示核实；不得标为可放心采用。"
+}

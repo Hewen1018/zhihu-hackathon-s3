@@ -1,0 +1,15 @@
+# Obsidian 本地工作区缓存
+.obsidian/
+**/.obsidian/
+
+# 前端/Node 后续开发常见产物与密钥
+node_modules/
+dist/
+build/
+.env
+.env.*
+*.log
+
+# 系统杂项文件
+.DS_Store
+Thumbs.db

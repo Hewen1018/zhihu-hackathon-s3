@@ -1,0 +1,42 @@
+{
+  "tripId": "hz-demo",
+  "revision": 1,
+  "scope": "供模块试接的首日上午片段，两日完整行程另行生成",
+  "status": "候选待核实",
+  "mood": "present",
+  "message": "大家的想法凑齐了，作息稍微有点错开。湖滨这半天有两种走法：十一点在一公园碰头，沿湖慢走再去吃片儿川；或者上午各自安排，想拍晨光的先去，十二点一公园见，直接吃午饭。你们更倾向哪个？",
+  "options": [
+    {
+      "id": "walk-together",
+      "day": 1,
+      "meet": "11:00",
+      "placeId": "hz-hubin-meet",
+      "activities": [
+        "湖边碰头",
+        "沿湖慢逛",
+        "一起吃面"
+      ]
+    },
+    {
+      "id": "meet-for-lunch",
+      "day": 1,
+      "meet": "12:00",
+      "placeId": "hz-hubin-meet",
+      "activities": [
+        "上午各自安排",
+        "湖边碰头",
+        "一起吃面"
+      ]
+    }
+  ],
+  "pending": [
+    "集合点定位",
+    "餐厅营业和菜品",
+    "分段步行时间"
+  ],
+  "nextActions": [
+    "比较方案",
+    "追问",
+    "请求重排"
+  ]
+}

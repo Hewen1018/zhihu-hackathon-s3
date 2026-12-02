@@ -1,0 +1,73 @@
+{
+  "example": "杭州三人两日游，全部为虚构测试输入。此文件仅供本地开发，禁止作为前端静态资源。",
+  "trip": {
+    "id": "hz-demo",
+    "city": "杭州",
+    "days": 2,
+    "timezone": "Asia/Shanghai"
+  },
+  "members": [
+    "A",
+    "B",
+    "C"
+  ],
+  "privateExamples": [
+    {
+      "member": "A",
+      "wishes": [
+        "清晨拍西湖"
+      ],
+      "morning": "early"
+    },
+    {
+      "member": "B",
+      "wishes": [
+        "吃片儿川"
+      ],
+      "morning": "late"
+    },
+    {
+      "member": "C",
+      "budget": {
+        "currency": "CNY",
+        "max": 500,
+        "scope": null
+      },
+      "maxContinuousWalkMinutes": 20,
+      "avoid": [
+        "爬山"
+      ]
+    }
+  ],
+  "progressExample": {
+    "tripId": "hz-demo",
+    "submittedMembers": [
+      "A",
+      "B",
+      "C"
+    ],
+    "expectedCount": 3
+  },
+  "accessExamples": [
+    {
+      "actor": "发起人 A",
+      "request": "读取 C 的填写原文",
+      "expected": "拒绝"
+    },
+    {
+      "actor": "另一趟旅行的成员",
+      "request": "读取本组进度",
+      "expected": "拒绝"
+    },
+    {
+      "actor": "C 本人",
+      "request": "修改本人答案",
+      "expected": "允许，要求重新检查旧方案"
+    },
+    {
+      "actor": "本组成员",
+      "request": "查看共同方案",
+      "expected": "仅共享版"
+    }
+  ]
+}
