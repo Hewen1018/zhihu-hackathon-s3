@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --bg-paper: #faf8f4;
+  --bg-card: #ffffff;
+  --ink: #242b28;
+  --ink-muted: #5c6662;
+  --lake-teal: #2e7d6f;
+  --warm-apricot: #e07a5f;
+  --soft-sand: #f1ece1;
+  --border-warm: #e5dfd3;
+}
+
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink);
+  font-family:
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}

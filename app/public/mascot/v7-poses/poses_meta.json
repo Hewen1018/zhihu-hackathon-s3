@@ -1,0 +1,122 @@
+{
+  "canvasSize": [
+    1024,
+    1024
+  ],
+  "footPivot": [
+    565,
+    912
+  ],
+  "headPivot": [
+    576,
+    488
+  ],
+  "poses": {
+    "welcome": {
+      "file": "/mascot/v7-poses/01_welcome.png",
+      "label": "01 热情欢迎",
+      "alignShift": [
+        0,
+        0
+      ],
+      "bbox": [
+        123,
+        75,
+        748,
+        865
+      ],
+      "mouthCenter": [
+        592,
+        440
+      ],
+      "waveShoulder": [
+        702,
+        540
+      ],
+      "teacupRim": null
+    },
+    "privacy": {
+      "file": "/mascot/v7-poses/02_privacy.png",
+      "label": "02 害羞保密",
+      "alignShift": [
+        0,
+        0
+      ],
+      "bbox": [
+        123,
+        77,
+        698,
+        863
+      ],
+      "mouthCenter": [
+        588,
+        434
+      ],
+      "waveShoulder": null,
+      "teacupRim": null
+    },
+    "thinking": {
+      "file": "/mascot/v7-poses/03_thinking.png",
+      "label": "03 认真思考",
+      "alignShift": [
+        0,
+        0
+      ],
+      "bbox": [
+        123,
+        75,
+        698,
+        865
+      ],
+      "mouthCenter": [
+        595,
+        440
+      ],
+      "waveShoulder": null,
+      "teacupRim": null
+    },
+    "present": {
+      "file": "/mascot/v7-poses/04_happy.png",
+      "label": "04 开心报喜",
+      "alignShift": [
+        0,
+        0
+      ],
+      "bbox": [
+        123,
+        75,
+        726,
+        864
+      ],
+      "mouthCenter": [
+        586,
+        444
+      ],
+      "waveShoulder": null,
+      "teacupRim": null
+    },
+    "care": {
+      "file": "/mascot/v7-poses/05_care.png",
+      "label": "05 温柔捧茶",
+      "alignShift": [
+        0,
+        0
+      ],
+      "bbox": [
+        123,
+        75,
+        698,
+        864
+      ],
+      "mouthCenter": [
+        590,
+        440
+      ],
+      "waveShoulder": null,
+      "teacupRim": [
+        632,
+        560
+      ]
+    }
+  }
+}

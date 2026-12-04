@@ -1,0 +1,115 @@
+{
+  "canvasSize": [
+    1024,
+    1024
+  ],
+  "headPivot": [
+    576,
+    488
+  ],
+  "mouthCenter": [
+    600,
+    444
+  ],
+  "parts": {
+    "mesh_tail": {
+      "file": "/mascot/v7-rig/01_tail.png",
+      "x": 114,
+      "y": 460,
+      "w": 307,
+      "h": 463,
+      "pivotX": 376,
+      "pivotY": 810
+    },
+    "mesh_body": {
+      "file": "/mascot/v7-rig/02_body_base.png",
+      "x": 341,
+      "y": 492,
+      "w": 459,
+      "h": 466,
+      "pivotX": 565,
+      "pivotY": 912
+    },
+    "pendulum": {
+      "file": "/mascot/v7-rig/03_compass.png",
+      "x": 528,
+      "y": 742,
+      "w": 97,
+      "h": 109,
+      "pivotX": 578,
+      "pivotY": 762
+    },
+    "mesh_cloth": {
+      "file": "/mascot/v7-rig/04_scarf_tail.png",
+      "x": 327,
+      "y": 525,
+      "w": 175,
+      "h": 181,
+      "pivotX": 456,
+      "pivotY": 550
+    },
+    "collar": {
+      "file": "/mascot/v7-rig/05_scarf_collar.png",
+      "x": 405,
+      "y": 432,
+      "w": 325,
+      "h": 167,
+      "pivotX": 574,
+      "pivotY": 520
+    },
+    "ear_left": {
+      "file": "/mascot/v7-rig/07_left_ear.png",
+      "x": 329,
+      "y": 125,
+      "w": 136,
+      "h": 186,
+      "pivotX": 416,
+      "pivotY": 250
+    },
+    "ear_right": {
+      "file": "/mascot/v7-rig/08_right_ear.png",
+      "x": 592,
+      "y": 66,
+      "w": 137,
+      "h": 167,
+      "pivotX": 652,
+      "pivotY": 194
+    },
+    "mesh_head": {
+      "file": "/mascot/v7-rig/06_head_base.png",
+      "x": 293,
+      "y": 132,
+      "w": 537,
+      "h": 381,
+      "pivotX": 576,
+      "pivotY": 488
+    },
+    "eye_left": {
+      "file": "/mascot/v7-rig/10_eye_left.png",
+      "x": 449,
+      "y": 337,
+      "w": 97,
+      "h": 79,
+      "pivotX": 500,
+      "pivotY": 376
+    },
+    "eye_right": {
+      "file": "/mascot/v7-rig/11_eye_right.png",
+      "x": 613,
+      "y": 311,
+      "w": 94,
+      "h": 79,
+      "pivotX": 656,
+      "pivotY": 350
+    },
+    "mesh_feather": {
+      "file": "/mascot/v7-rig/09_hat_feather.png",
+      "x": 684,
+      "y": 129,
+      "w": 92,
+      "h": 114,
+      "pivotX": 704,
+      "pivotY": 222
+    }
+  }
+}

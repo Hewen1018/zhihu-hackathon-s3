@@ -1,0 +1,30 @@
+{
+  "bus": {
+    "bodyFile": "/mascot/v7-travel/bus_body.png",
+    "width": 949,
+    "height": 776,
+    "wheels": [
+      {
+        "name": "rear",
+        "file": "/mascot/v7-travel/bus_wheel_rear.png",
+        "cxPct": 21.496,
+        "cyPct": 88.119,
+        "sizePctW": 18.757,
+        "sizePctH": 22.938
+      },
+      {
+        "name": "front",
+        "file": "/mascot/v7-travel/bus_wheel_front.png",
+        "cxPct": 69.336,
+        "cyPct": 87.758,
+        "sizePctW": 19.389,
+        "sizePctH": 23.711
+      }
+    ]
+  },
+  "boat": {
+    "file": "/mascot/v7-travel/boat_full.png",
+    "width": 924,
+    "height": 658
+  }
+}

@@ -1,0 +1,386 @@
+{
+  "canvasSize": [
+    1024,
+    1024
+  ],
+  "footPivot": [
+    565,
+    912
+  ],
+  "headPivot": [
+    576,
+    488
+  ],
+  "poses": {
+    "welcome": {
+      "parts": {
+        "tail": {
+          "file": "/mascot/v7-poses/welcome/tail.png?v4",
+          "x": 117,
+          "y": 461,
+          "w": 310,
+          "h": 453,
+          "pivotX": 376,
+          "pivotY": 810
+        },
+        "arm_right": {
+          "file": "/mascot/v7-poses/welcome/arm_right.png?v4",
+          "x": 630,
+          "y": 374,
+          "w": 249,
+          "h": 283,
+          "pivotX": 690,
+          "pivotY": 568
+        },
+        "body": {
+          "file": "/mascot/v7-poses/welcome/body.png?v4",
+          "x": 342,
+          "y": 508,
+          "w": 446,
+          "h": 434,
+          "pivotX": 565,
+          "pivotY": 912
+        },
+        "scarf_tail": {
+          "file": "/mascot/v7-poses/welcome/scarf_tail.png?v4",
+          "x": 334,
+          "y": 541,
+          "w": 154,
+          "h": 158,
+          "pivotX": 447,
+          "pivotY": 569
+        },
+        "head": {
+          "file": "/mascot/v7-poses/welcome/head.png?v4",
+          "x": 300,
+          "y": 73,
+          "w": 523,
+          "h": 483,
+          "pivotX": 566,
+          "pivotY": 522
+        },
+        "collar": {
+          "file": "/mascot/v7-poses/welcome/collar.png?v4",
+          "x": 416,
+          "y": 449,
+          "w": 301,
+          "h": 140,
+          "pivotX": 575,
+          "pivotY": 528
+        }
+      },
+      "order": [
+        "tail",
+        "arm_right",
+        "body",
+        "scarf_tail",
+        "head",
+        "collar"
+      ]
+    },
+    "privacy": {
+      "parts": {
+        "tail": {
+          "file": "/mascot/v7-poses/privacy/tail.png",
+          "x": 117,
+          "y": 461,
+          "w": 310,
+          "h": 453,
+          "pivotX": 376,
+          "pivotY": 810
+        },
+        "body": {
+          "file": "/mascot/v7-poses/privacy/body.png",
+          "x": 341,
+          "y": 460,
+          "w": 452,
+          "h": 488,
+          "pivotX": 565,
+          "pivotY": 912
+        },
+        "head": {
+          "file": "/mascot/v7-poses/privacy/head.png",
+          "x": 278,
+          "y": 69,
+          "w": 551,
+          "h": 443,
+          "pivotX": 576,
+          "pivotY": 488
+        },
+        "arm_left": {
+          "file": "/mascot/v7-poses/privacy/arm_left.png",
+          "x": 383,
+          "y": 332,
+          "w": 188,
+          "h": 300,
+          "pivotX": 448,
+          "pivotY": 585
+        },
+        "arm_right": {
+          "file": "/mascot/v7-poses/privacy/arm_right.png",
+          "x": 588,
+          "y": 313,
+          "w": 216,
+          "h": 305,
+          "pivotX": 712,
+          "pivotY": 572
+        }
+      },
+      "order": [
+        "tail",
+        "body",
+        "head",
+        "arm_left",
+        "arm_right"
+      ]
+    },
+    "thinking": {
+      "parts": {
+        "tail": {
+          "file": "/mascot/v7-poses/thinking/tail.png",
+          "x": 117,
+          "y": 461,
+          "w": 310,
+          "h": 453,
+          "pivotX": 376,
+          "pivotY": 810
+        },
+        "body": {
+          "file": "/mascot/v7-poses/thinking/body.png",
+          "x": 341,
+          "y": 457,
+          "w": 453,
+          "h": 491,
+          "pivotX": 565,
+          "pivotY": 912
+        },
+        "head": {
+          "file": "/mascot/v7-poses/thinking/head.png",
+          "x": 294,
+          "y": 67,
+          "w": 535,
+          "h": 463,
+          "pivotX": 576,
+          "pivotY": 488
+        },
+        "arm_think": {
+          "file": "/mascot/v7-poses/thinking/arm_think.png",
+          "x": 415,
+          "y": 465,
+          "w": 232,
+          "h": 253,
+          "pivotX": 472,
+          "pivotY": 658
+        }
+      },
+      "order": [
+        "tail",
+        "body",
+        "head",
+        "arm_think"
+      ]
+    },
+    "present": {
+      "parts": {
+        "tail": {
+          "file": "/mascot/v7-poses/present/tail.png?v4",
+          "x": 117,
+          "y": 450,
+          "w": 310,
+          "h": 464,
+          "pivotX": 376,
+          "pivotY": 810
+        },
+        "arm_left": {
+          "file": "/mascot/v7-poses/present/arm_left.png?v4",
+          "x": 261,
+          "y": 424,
+          "w": 237,
+          "h": 219,
+          "pivotX": 440,
+          "pivotY": 572
+        },
+        "arm_right": {
+          "file": "/mascot/v7-poses/present/arm_right.png?v4",
+          "x": 626,
+          "y": 378,
+          "w": 231,
+          "h": 281,
+          "pivotX": 682,
+          "pivotY": 568
+        },
+        "body": {
+          "file": "/mascot/v7-poses/present/body.png?v4",
+          "x": 342,
+          "y": 506,
+          "w": 445,
+          "h": 435,
+          "pivotX": 565,
+          "pivotY": 912
+        },
+        "scarf_tail": {
+          "file": "/mascot/v7-poses/present/scarf_tail.png?v4",
+          "x": 266,
+          "y": 517,
+          "w": 186,
+          "h": 194,
+          "pivotX": 401,
+          "pivotY": 561
+        },
+        "head": {
+          "file": "/mascot/v7-poses/present/head.png?v4",
+          "x": 300,
+          "y": 73,
+          "w": 523,
+          "h": 481,
+          "pivotX": 566,
+          "pivotY": 520
+        },
+        "collar": {
+          "file": "/mascot/v7-poses/present/collar.png?v4",
+          "x": 418,
+          "y": 451,
+          "w": 298,
+          "h": 139,
+          "pivotX": 586,
+          "pivotY": 528
+        }
+      },
+      "order": [
+        "tail",
+        "scarf_tail",
+        "arm_left",
+        "arm_right",
+        "body",
+        "head",
+        "collar"
+      ]
+    },
+    "care": {
+      "parts": {
+        "tail": {
+          "file": "/mascot/v7-poses/care/tail.png",
+          "x": 117,
+          "y": 461,
+          "w": 310,
+          "h": 453,
+          "pivotX": 376,
+          "pivotY": 810
+        },
+        "body": {
+          "file": "/mascot/v7-poses/care/body.png",
+          "x": 341,
+          "y": 457,
+          "w": 452,
+          "h": 490,
+          "pivotX": 565,
+          "pivotY": 912
+        },
+        "head": {
+          "file": "/mascot/v7-poses/care/head.png",
+          "x": 294,
+          "y": 67,
+          "w": 535,
+          "h": 463,
+          "pivotX": 576,
+          "pivotY": 488
+        },
+        "teacup_arms": {
+          "file": "/mascot/v7-poses/care/teacup_arms.png",
+          "x": 420,
+          "y": 534,
+          "w": 352,
+          "h": 182,
+          "pivotX": 600,
+          "pivotY": 622
+        }
+      },
+      "order": [
+        "tail",
+        "body",
+        "head",
+        "teacup_arms"
+      ],
+      "teacupRim": [
+        632,
+        558
+      ]
+    },
+    "guard": {
+      "parts": {
+        "arm_right": {
+          "file": "/mascot/v7-poses/guard/arm_right.png?v4",
+          "x": 658,
+          "y": 443,
+          "w": 257,
+          "h": 183,
+          "pivotX": 718,
+          "pivotY": 558
+        },
+        "tail": {
+          "file": "/mascot/v7-poses/guard/tail.png?v4",
+          "x": 117,
+          "y": 458,
+          "w": 301,
+          "h": 453,
+          "pivotX": 388,
+          "pivotY": 825
+        },
+        "body": {
+          "file": "/mascot/v7-poses/guard/body.png?v4",
+          "x": 344,
+          "y": 506,
+          "w": 446,
+          "h": 439,
+          "pivotX": 565,
+          "pivotY": 912
+        },
+        "scarf_tail": {
+          "file": "/mascot/v7-poses/guard/scarf_tail.png?v4",
+          "x": 375,
+          "y": 539,
+          "w": 103,
+          "h": 161,
+          "pivotX": 450,
+          "pivotY": 567
+        },
+        "head": {
+          "file": "/mascot/v7-poses/guard/head.png?v4",
+          "x": 297,
+          "y": 68,
+          "w": 529,
+          "h": 487,
+          "pivotX": 570,
+          "pivotY": 519
+        },
+        "collar": {
+          "file": "/mascot/v7-poses/guard/collar.png?v4",
+          "x": 414,
+          "y": 449,
+          "w": 313,
+          "h": 137,
+          "pivotX": 574,
+          "pivotY": 525
+        },
+        "padlock_front": {
+          "file": "/mascot/v7-poses/guard/padlock_front.png?v4",
+          "x": 576,
+          "y": 508,
+          "w": 153,
+          "h": 115,
+          "pivotX": 665,
+          "pivotY": 560
+        }
+      },
+      "order": [
+        "tail",
+        "arm_right",
+        "body",
+        "scarf_tail",
+        "head",
+        "collar",
+        "padlock_front"
+      ]
+    }
+  }
+}
