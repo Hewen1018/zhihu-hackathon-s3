@@ -286,7 +286,7 @@ export function FoxCompanionProvider({
         setTargetPoint({ ...pt, seq: seqRef.current });
       }
 
-      if (opts.speak !== false) {
+      if (opts.speak === true) {
         triggerSpeak(nextText, m);
       }
     },

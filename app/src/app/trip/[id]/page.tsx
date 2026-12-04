@@ -267,7 +267,7 @@ export default function TripWorkspacePage() {
             "站住！这不是你所在的小队，我把树洞门锁死了不给进哦！",
             "guard",
             {
-              speak: true,
+              speak: false,
               holdMs: null,
               stageMode: "floating",
               targetRect: headerRef.current?.getBoundingClientRect() ?? null,
@@ -284,7 +284,7 @@ export default function TripWorkspacePage() {
 
         if (speakGreeting) {
           say(data.trip.foxMessage, data.trip.foxMood, {
-            speak: true,
+            speak: false,
             targetRect: headerRef.current?.getBoundingClientRect() ?? null,
           });
         } else if (!hasDroppedInRef.current) {
@@ -369,7 +369,7 @@ export default function TripWorkspacePage() {
         el: headerRef.current,
         mood: "welcome",
         text: data.trip.foxMessage,
-        speak: true,
+        speak: false,
       });
       showNotice(`加入成功！欢迎你，${joinName.trim()}，下面只显示你自己的保密树洞。`);
     } catch (err) {
@@ -429,7 +429,7 @@ export default function TripWorkspacePage() {
     setDemoActorId(nextId);
     if (nextId !== "OUTSIDER") {
       say(`切换到小${nextId}视角啦，这里只显示你自己的秘密。`, "idle", {
-        speak: true,
+        speak: false,
       });
     }
   }
@@ -443,7 +443,7 @@ export default function TripWorkspacePage() {
           mode: "top_perch",
           el: headerRef.current,
           mood: "idle",
-          text: "把预算、步行上限和忌口写进树洞，别人都看不到；点下面偏好题我会从左侧探头陪你挑。",
+          text: "这页的回答只有你能看。",
           speak: false,
         });
       } else if (nextTab === "plans") {
@@ -451,7 +451,7 @@ export default function TripWorkspacePage() {
           mode: "top_perch",
           el: firstPlanCardRef.current ?? plansTabRef.current ?? headerRef.current,
           mood: "present",
-          text: "我趴在方案卡片顶上陪你看！重点看看最长步行时间、歇脚点和心愿有没有排进去。",
+          text: "先看看在哪儿碰头。",
           speak: false,
         });
       } else {
@@ -459,7 +459,7 @@ export default function TripWorkspacePage() {
           mode: "top_perch",
           el: intripMainCardRef.current ?? intripTabRef.current ?? headerRef.current,
           mood: "care",
-          text: "出门在外有变卦别硬撑，先预览改了哪一段、集合时间变没变，满意再拍板。",
+          text: "想换个走法？一起商量一下。",
           speak: false,
         });
       }
@@ -473,7 +473,7 @@ export default function TripWorkspacePage() {
     const mode = stageModeRef.current;
     if (mode === "top_perch" || mode === "rope_drop") {
       say(
-        "我就在上面原地捂住眼睛，这里写下的数字和忌口只有你自己能看到。",
+        "只有你能看到自己的回答。",
         "privacy",
         {
           speak: false,
@@ -486,7 +486,7 @@ export default function TripWorkspacePage() {
     }
     if (mode === "side_peek") {
       say(
-        "我就在左侧原地捂住眼睛，你安心填写，这里的内容别人看不到。",
+        "只有你能看到自己的回答。",
         "privacy",
         {
           speak: false,
@@ -500,7 +500,7 @@ export default function TripWorkspacePage() {
     moveToElement(
       privateBoxRef.current,
       "privacy",
-      "我先捂住眼睛，这里写下的数字和忌口只有你自己能看到。",
+      "只有你能看到自己的回答。",
       false,
       null
     );
@@ -519,19 +519,19 @@ export default function TripWorkspacePage() {
     }
     const mode = stageModeRef.current;
     if (mode === "top_perch") {
-      say("好啦，我把爪子放回顶边了。填完记得点保存哦。", "idle", {
+      say("还没想好的可以先跳过。", "idle", {
         speak: false,
         stageMode: "top_perch",
         anchorEl: anchorElRef.current ?? headerRef.current,
       });
     } else if (mode === "side_peek") {
-      say("我放下手啦，下面几道偏好题不确定的都可以直接跳过。", "idle", {
+      say("还没想好的可以先跳过。", "idle", {
         speak: false,
         stageMode: "side_peek",
         anchorEl: anchorElRef.current ?? privateFormCardRef.current,
       });
     } else {
-      say("好啦，我放下手了，填完记得点保存哦。", "idle", {
+      say("还没想好的可以先跳过。", "idle", {
         speak: false,
         stageMode: "floating",
       });
@@ -561,7 +561,7 @@ export default function TripWorkspacePage() {
         mode: "button_sit",
         el: generateBtnRef.current,
         mood: "welcome",
-        text: "点一下按钮，露营车就发车帮大家综合出共同方案啦！",
+        text: "准备好了就看看行程吧。",
         speak: false,
       });
     }
@@ -571,7 +571,7 @@ export default function TripWorkspacePage() {
     e.preventDefault();
     setBusyVariant("bus");
     setBusySteps(["加密个人底线", "同步队内完成进度", "继续保护隐私"]);
-    setBusyMsg("正在把你的心里话锁进保密树洞...");
+    setBusyMsg("正在保存…");
     try {
       const parsedBudget = budgetMax.trim() ? Number(budgetMax.trim()) : null;
       const parsedWalk = maxWalk.trim() ? Number(maxWalk.trim()) : null;
@@ -631,7 +631,7 @@ export default function TripWorkspacePage() {
         el: generateBtnRef.current,
         mood: "present",
         text: data.trip.foxMessage,
-        speak: true,
+        speak: false,
       });
       showNotice("已锁进你的私密树洞，其他人只能看到「已填写」，看不到具体数字和忌口。");
     } catch (err) {
@@ -649,7 +649,7 @@ export default function TripWorkspacePage() {
       "知乎实测避坑与插入歇脚点",
       "端出真实可走方案",
     ]);
-    setBusyMsg("知伴露营车发车！正在按全队底线规划步行时长、歇脚点与知乎避坑建议...");
+    setBusyMsg("正在核对路线和歇脚点…");
     setButtonHovered(false);
     moveToElement(
       planGenBtnRef.current ?? headerRef.current,
@@ -696,7 +696,7 @@ export default function TripWorkspacePage() {
           mode: "top_perch",
           el: firstPlanCardRef.current ?? plansTabRef.current ?? headerRef.current,
           mood: "present",
-          text: data.trip!.foxMessage,
+          text: "两种走法都排好了。先看看几点碰头，再挑你们喜欢的那条。",
           speak: true,
         });
       }, 120);
@@ -727,7 +727,7 @@ export default function TripWorkspacePage() {
       }
       setTrip(data.trip);
       setConfirmBlockedChecks(null);
-      say(data.trip.foxMessage, "present", { speak: true });
+      say(data.trip.foxMessage, "present", { speak: false });
       showNotice(`已更换为：${data.swappedStopName}`);
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "更换餐厅失败");
@@ -755,7 +755,7 @@ export default function TripWorkspacePage() {
         data.trip.members.find((m) => m.id === data.trip!.actorMemberId)?.name ||
         "你";
       say(`收到${myName}的一票！投票只用来选大家更喜欢的路线哦。`, "present", {
-        speak: true,
+        speak: false,
       });
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "投票失败");
@@ -767,7 +767,7 @@ export default function TripWorkspacePage() {
     if (!question) return;
     setBusyVariant("train");
     setBusySteps(["听清你的疑问", "知乎直答过滤隐私思考", "给出高情商答复"]);
-    setBusyMsg("绿皮小火车发车！知伴正在整理回复（绝不泄密）...");
+    setBusyMsg("让我看看这段行程…");
     say("让我想想怎么跟大家说才不踩雷...", "thinking", { speak: false });
     try {
       const res = await fetch(`/api/trips/${tripId}/qa`, {
@@ -783,7 +783,7 @@ export default function TripWorkspacePage() {
         throw new Error(data.error || "追问失败");
       }
       setTrip(data.trip);
-      say(data.trip.foxMessage, data.trip.foxMood, { speak: true });
+      say(data.trip.foxMessage, data.trip.foxMood, { speak: false });
       if (!qText) setQaInput("");
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "追问失败");
@@ -823,7 +823,7 @@ export default function TripWorkspacePage() {
         say(
           "先别急着把这顿饭敲死！可以一键换一家更稳妥的餐厅，或者先确认其他游玩行程、把这顿饭标为待定。",
           "thinking",
-          { speak: true }
+          { speak: false }
         );
         return;
       }
@@ -833,7 +833,7 @@ export default function TripWorkspacePage() {
       setConfirmBlockedChecks(null);
       setTrip(data.trip);
       setActiveTab("intrip");
-      say(data.trip.foxMessage, "present", { speak: true });
+      say(data.trip.foxMessage, "present", { speak: false });
       showNotice("已拍板方案，进入旅途随行阶段。");
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "确认失败");
@@ -904,7 +904,7 @@ export default function TripWorkspacePage() {
       setTrip(data.trip);
       setProposalNote("");
       say(
-        "已把这次行程调整提议同步给全队：大家可以看到「全员改轻松」和「分段兼顾、准点汇合」两种选法并各自表态。",
+        "要一起慢下来，还是各逛一会儿再碰头？两种走法都放在这儿了。",
         "care",
         { speak: false }
       );
@@ -964,7 +964,7 @@ export default function TripWorkspacePage() {
         throw new Error(data.error || "应用调整方案失败");
       }
       setTrip(data.trip);
-      say(data.trip.foxMessage, "care", { speak: true });
+      say("好，接下来按新安排走。我们再看一眼在哪儿碰头。", "care", { speak: true });
       showNotice(data.message || "已按商量结果更新剩余日程。");
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "更新行程失败");

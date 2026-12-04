@@ -8,8 +8,8 @@ import type { FoxMood } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-const EDGE_BOY_VOICE =
-  process.env.EDGE_TTS_VOICE || "zh-CN-YunxiaNeural";
+const EDGE_VOICE =
+  process.env.EDGE_TTS_VOICE || "zh-CN-XiaoyiNeural";
 
 const TTSSchema = z.object({
   text: z.string().min(1).max(220),
@@ -31,9 +31,12 @@ const CACHE_DIR = path.join(process.cwd(), ".data", "tts-cache");
 
 function detectProvider(): {
   configured: boolean;
-  provider: "siliconflow" | "fish" | "edge-neural";
+  provider: "azure" | "siliconflow" | "fish" | "edge-neural";
   model: string;
 } {
+  if (process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION) {
+    return { configured: true, provider: "azure", model: "zh-CN-XiaoyiNeural" };
+  }
   if (process.env.SILICONFLOW_API_KEY) {
     return {
       configured: true,
@@ -52,7 +55,7 @@ function detectProvider(): {
   return {
     configured: true,
     provider: "edge-neural",
-    model: EDGE_BOY_VOICE,
+    model: EDGE_VOICE,
   };
 }
 
@@ -102,7 +105,7 @@ function sanitizeForSsml(input: string): string {
     .trim();
 }
 
-async function synthesizeEdgeBoyVoice(
+async function synthesizeEdgeVoice(
   text: string,
   mood: FoxMood
 ): Promise<Buffer> {
@@ -111,7 +114,7 @@ async function synthesizeEdgeBoyVoice(
   const tts = new MsEdgeTTS();
   try {
     await tts.setMetadata(
-      EDGE_BOY_VOICE,
+      EDGE_VOICE,
       OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
     );
     const { audioStream } = tts.toStream(safeText, {
@@ -156,11 +159,11 @@ export async function POST(req: Request) {
         ? process.env.SILICONFLOW_VOICE_URI || "default"
         : status.provider === "fish"
           ? process.env.FISH_AUDIO_REFERENCE_ID || "default"
-          : `${EDGE_BOY_VOICE}:${prosody.rate}:${prosody.pitch}`;
+          : `${EDGE_VOICE}:${prosody.rate}:${prosody.pitch}`;
 
     const hash = crypto
       .createHash("sha256")
-      .update(`${status.provider}:${status.model}:${voiceKey}:${speed}:${text}`)
+      .update(`${status.provider}:${status.model}:${voiceKey}:${mood}:${speed}:${text}`)
       .digest("hex")
       .slice(0, 24);
     const cachedPath = path.join(
@@ -181,7 +184,24 @@ export async function POST(req: Request) {
 
     let audioBuffer: Buffer | null = null;
 
-    if (status.provider === "siliconflow") {
+    if (status.provider === "azure") {
+      const region = process.env.AZURE_SPEECH_REGION!;
+      if (!/^[a-z0-9]+$/.test(region)) throw new Error("语音区域配置无效");
+      const style = mood === "welcome" ? "affectionate" : mood === "present" ? "cheerful" : mood === "guard" ? "serious" : "gentle";
+      const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const response = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+        method: "POST",
+        headers: {
+          "Ocp-Apim-Subscription-Key": process.env.AZURE_SPEECH_KEY!,
+          "Content-Type": "application/ssml+xml",
+          "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+        },
+        body: `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="zh-CN"><voice name="zh-CN-XiaoyiNeural"><mstts:express-as style="${style}" styledegree="1.15">${escaped}</mstts:express-as></voice></speak>`,
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error(`情感语音服务返回 ${response.status}`);
+      audioBuffer = Buffer.from(await response.arrayBuffer());
+    } else if (status.provider === "siliconflow") {
       const sfRes = await fetch("https://api.siliconflow.cn/v1/audio/speech", {
         method: "POST",
         headers: {
@@ -230,7 +250,7 @@ export async function POST(req: Request) {
       }
       audioBuffer = Buffer.from(await fishRes.arrayBuffer());
     } else {
-      audioBuffer = await synthesizeEdgeBoyVoice(text, mood);
+      audioBuffer = await synthesizeEdgeVoice(text, mood);
     }
 
     if (!audioBuffer || audioBuffer.length < 256) {
