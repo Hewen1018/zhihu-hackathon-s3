@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  BedDouble,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -35,6 +36,12 @@ import {
   TravelLoadingBanner,
   type TravelLoadingVariant,
 } from "@/components/TravelLoadingBanner";
+import { TripHotelPanel } from "@/components/TripHotelPanel";
+import {
+  HANGZHOU_HOTELS,
+  HANGZHOU_STAY_ZONES,
+  isHangzhouCity,
+} from "@/lib/hangzhouLodging";
 import type {
   DetourPreference,
   InvitePreviewView,
@@ -42,6 +49,7 @@ import type {
   MorningPreference,
   ProposalVoteChoice,
   PublicTripView,
+  TripLodging,
 } from "@/lib/types";
 
 type ActiveTab = "private" | "plans" | "intrip";
@@ -114,6 +122,9 @@ export default function TripWorkspacePage() {
   const [budgetIncludesTransport, setBudgetIncludesTransport] =
     useState<boolean>(false);
   const [budgetScopeTouched, setBudgetScopeTouched] = useState<boolean>(false);
+  const [lodgingBudgetPerNight, setLodgingBudgetPerNight] =
+    useState<string>("");
+  const [surveyCustomHotel, setSurveyCustomHotel] = useState<string>("");
   const [maxWalk, setMaxWalk] = useState<string>("");
   const [avoidClimb, setAvoidClimb] = useState<boolean>(false);
   const [hardDietary, setHardDietary] = useState<string>("");
@@ -179,12 +190,14 @@ export default function TripWorkspacePage() {
   );
 
   const syncFormFromTrip = useCallback((view: PublicTripView) => {
+    setSurveyCustomHotel(view.lodging?.hotelName ?? "");
     const p = view.myPrivateInput;
     if (!p) {
       setBudgetMax("");
       setBudgetIncludesLodging(false);
       setBudgetIncludesTransport(false);
       setBudgetScopeTouched(false);
+      setLodgingBudgetPerNight("");
       setMaxWalk("");
       setAvoidClimb(false);
       setHardDietary("");
@@ -203,6 +216,9 @@ export default function TripWorkspacePage() {
       p.budgetIncludesLodging !== null ||
         (p.budgetIncludesTransport !== null &&
           p.budgetIncludesTransport !== undefined)
+    );
+    setLodgingBudgetPerNight(
+      p.lodgingBudgetPerNight ? String(p.lodgingBudgetPerNight) : ""
     );
     setMaxWalk(
       p.maxContinuousWalkMinutes ? String(p.maxContinuousWalkMinutes) : ""
@@ -601,6 +617,34 @@ export default function TripWorkspacePage() {
     }
   }
 
+  async function handleUpdateLodging(patch: Partial<TripLodging>) {
+    if (!trip) return;
+    const optimistic: TripLodging = {
+      status: trip.lodging?.status ?? "unset",
+      hotelId: trip.lodging?.hotelId ?? null,
+      hotelName: trip.lodging?.hotelName ?? "",
+      zoneId: trip.lodging?.zoneId ?? "hz-zone-hubin",
+      nights:
+        trip.lodging?.nights ?? Math.max(1, trip.days > 1 ? trip.days - 1 : 1),
+      preferredTransitBySpot: trip.lodging?.preferredTransitBySpot ?? {},
+      ...patch,
+    };
+    setTrip((prev) => (prev ? { ...prev, lodging: optimistic } : prev));
+    try {
+      const res = await fetch(`/api/trips/${tripId}/lodging`, {
+        method: "POST",
+        headers: buildAuthHeaders(true),
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json()) as { trip?: PublicTripView };
+      if (res.ok && data.trip) {
+        setTrip(data.trip);
+      }
+    } catch {
+      showNotice("住宿设置保存失败，请重试");
+    }
+  }
+
   async function handleSavePrivate(e: React.FormEvent) {
     e.preventDefault();
     setBusyVariant("bus");
@@ -608,6 +652,9 @@ export default function TripWorkspacePage() {
     setBusyMsg("正在保存…");
     try {
       const parsedBudget = budgetMax.trim() ? Number(budgetMax.trim()) : null;
+      const parsedLodgingNight = lodgingBudgetPerNight.trim()
+        ? Number(lodgingBudgetPerNight.trim())
+        : null;
       const parsedWalk = maxWalk.trim() ? Number(maxWalk.trim()) : null;
       const hardLimits = hardDietary
         .split(/[,，、\s]+/)
@@ -637,6 +684,12 @@ export default function TripWorkspacePage() {
               ? budgetScopeTouched
                 ? budgetIncludesTransport
                 : false
+              : null,
+          lodgingBudgetPerNight:
+            parsedLodgingNight &&
+            Number.isFinite(parsedLodgingNight) &&
+            parsedLodgingNight > 0
+              ? Math.round(parsedLodgingNight)
               : null,
           maxContinuousWalkMinutes:
             parsedWalk && Number.isFinite(parsedWalk) && parsedWalk > 0
@@ -1523,13 +1576,143 @@ export default function TripWorkspacePage() {
                   onSubmit={handleSavePrivate}
                   className="rounded-3xl border border-[#E5DFD3] bg-white p-5 shadow-sm space-y-5"
                 >
-                    <fieldset className="space-y-3 rounded-2xl border border-[#bdd1be] bg-[#f4f8ef] p-4">
-                      <legend className="px-2 text-base font-bold">我的{trip.city}心愿单</legend>
-                      <p className="text-xs text-[#536658]">只写地点或菜名，会匿名汇总进方案。多项用顿号隔开，也可以留空。</p>
-                      <label className="block text-sm">想去的景点<input value={sights} onChange={e => setSights(e.target.value)} placeholder="例如：断桥、柳浪闻莺" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
-                      <label className="block text-sm">想吃的美食或餐厅<input value={foods} onChange={e => setFoods(e.target.value)} placeholder="例如：片儿川、想去的店名" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
-                      <label className="block text-sm">其他玩法（选填）<input value={wish} maxLength={160} onChange={e => setWish(e.target.value)} placeholder="例如：想在清晨拍照" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
-                    </fieldset>
+                  {/* 问卷第 0 项：酒店是否已经订好（全队同步，出方案后直接算附近交通费或推荐酒店） */}
+                  <div className="rounded-2xl border border-[#E5DAC6] bg-[#FBF7EE] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6E4610]">
+                        <BedDouble className="h-3.5 w-3.5 text-[#8F5D19]" />
+                        住宿情况：{trip.city}的酒店订好了吗？（全队共享）
+                      </span>
+                      <span className="text-[11px] text-[#7A6E5C]">
+                        出方案后自动算交通费 / 推荐预订
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleUpdateLodging({
+                            status: "booked",
+                            hotelId: isHangzhouCity(trip.city)
+                              ? (trip.lodging?.hotelId ?? "hz-ht-hubin")
+                              : "custom",
+                          })
+                        }
+                        className={`cursor-pointer rounded-xl border px-3 py-2 text-left text-xs transition ${
+                          trip.lodging?.status === "booked"
+                            ? "border-[#8F5D19] bg-white font-semibold text-[#5C3A0D] ring-1 ring-[#8F5D19]/25"
+                            : "border-[#E2D8C6] bg-white/70 text-[#5C6662] hover:bg-white"
+                        }`}
+                      >
+                        已订好酒店
+                        <span className="mt-0.5 block text-[10px] font-normal text-[#6F756F]">
+                          按酒店位置标附近景点与地铁/打车费
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleUpdateLodging({ status: "unbooked" })
+                        }
+                        className={`cursor-pointer rounded-xl border px-3 py-2 text-left text-xs transition ${
+                          trip.lodging?.status === "unbooked"
+                            ? "border-[#2E7D6F] bg-[#EEF7F4] font-semibold text-[#1E544A] ring-1 ring-[#2E7D6F]/25"
+                            : "border-[#E2D8C6] bg-white/70 text-[#5C6662] hover:bg-white"
+                        }`}
+                      >
+                        还没订酒店，出方案后推荐
+                        <span className="mt-0.5 block text-[10px] font-normal text-[#6F756F]">
+                          可在下方私密区填每晚可接受房价
+                        </span>
+                      </button>
+                    </div>
+
+                    {trip.lodging?.status === "booked" &&
+                      (isHangzhouCity(trip.city) ? (
+                        <div className="space-y-2">
+                          <select
+                            aria-label="选择已预订的杭州酒店"
+                            value={trip.lodging.hotelId ?? "hz-ht-hubin"}
+                            onChange={(e) =>
+                              void handleUpdateLodging({
+                                hotelId: e.target.value,
+                              })
+                            }
+                            className="w-full rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs text-[#242B28] focus:border-[#8F5D19] focus:outline-none"
+                          >
+                            {HANGZHOU_HOTELS.map((h) => (
+                              <option key={h.id} value={h.id}>
+                                {h.name}（{h.zone} · 参考 ¥{h.priceMin}–¥{h.priceMax}/晚）
+                              </option>
+                            ))}
+                            <option value="custom">
+                              其他酒店（自己填写名称和片区）
+                            </option>
+                          </select>
+                          {trip.lodging.hotelId === "custom" && (
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <input
+                                type="text"
+                                maxLength={48}
+                                value={surveyCustomHotel}
+                                onChange={(e) =>
+                                  setSurveyCustomHotel(e.target.value)
+                                }
+                                onBlur={() =>
+                                  void handleUpdateLodging({
+                                    hotelName: surveyCustomHotel.trim(),
+                                  })
+                                }
+                                placeholder="输入酒店名称，如：如家西湖店"
+                                className="rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
+                              />
+                              <select
+                                aria-label="选择杭州酒店所在片区"
+                                value={
+                                  trip.lodging.zoneId ?? "hz-zone-hubin"
+                                }
+                                onChange={(e) =>
+                                  void handleUpdateLodging({
+                                    zoneId: e.target.value,
+                                    hotelName: surveyCustomHotel.trim(),
+                                  })
+                                }
+                                className="rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
+                              >
+                                {HANGZHOU_STAY_ZONES.map((z) => (
+                                  <option key={z.id} value={z.id}>
+                                    片区：{z.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <input
+                          type="text"
+                          maxLength={48}
+                          value={surveyCustomHotel}
+                          onChange={(e) => setSurveyCustomHotel(e.target.value)}
+                          onBlur={() =>
+                            void handleUpdateLodging({
+                              hotelId: "custom",
+                              hotelName: surveyCustomHotel.trim(),
+                            })
+                          }
+                          placeholder={`填写${trip.city}已预订的酒店名或所在片区`}
+                          className="w-full rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
+                        />
+                      ))}
+                  </div>
+
+                  <fieldset className="space-y-3 rounded-2xl border border-[#bdd1be] bg-[#f4f8ef] p-4">
+                    <legend className="px-2 text-base font-bold">我的{trip.city}心愿单</legend>
+                    <p className="text-xs text-[#536658]">只写地点或菜名，会匿名汇总进方案。多项用顿号隔开，也可以留空。</p>
+                    <label className="block text-sm">想去的景点<input value={sights} onChange={e => setSights(e.target.value)} placeholder="例如：断桥、柳浪闻莺" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
+                    <label className="block text-sm">想吃的美食或餐厅<input value={foods} onChange={e => setFoods(e.target.value)} placeholder="例如：片儿川、想去的店名" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
+                    <label className="block text-sm">其他玩法（选填）<input value={wish} maxLength={160} onChange={e => setWish(e.target.value)} placeholder="例如：想在清晨拍照" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
+                  </fieldset>
                   {/* 保密树洞区：聚焦触发知伴捂眼保密态 */}
                   <div
                     ref={privateBoxRef}
@@ -1600,6 +1783,25 @@ export default function TripWorkspacePage() {
                         />
                       </div>
                     </div>
+
+                    {trip.lodging?.status !== "booked" && (
+                      <div>
+                        <label className="block text-xs text-[#5C6662] mb-1">
+                          还没订酒店时，每晚可接受的房间参考上限（元/晚，选填，仅自己可见）
+                        </label>
+                        <input
+                          type="number"
+                          min={80}
+                          max={10000}
+                          value={lodgingBudgetPerNight}
+                          onChange={(e) =>
+                            setLodgingBudgetPerNight(e.target.value)
+                          }
+                          placeholder="例如 350（出方案后悄悄优先排前贴合预算的顺路酒店）"
+                          className="w-full rounded-xl border border-[#E5DFD3] bg-white px-3 py-2 text-sm focus:border-[#2E7D6F] focus:outline-none"
+                        />
+                      </div>
+                    )}
 
                     <label className="flex items-center gap-2 text-xs text-[#242B28] cursor-pointer">
                       <input
@@ -1925,6 +2127,30 @@ export default function TripWorkspacePage() {
                       </p>
                     </section>
                   )}
+
+                {trip.plans.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document
+                        .getElementById("trip-hotel-section")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border border-[#E5DAC6] bg-[#FBF7EE] px-4 py-2.5 text-left text-xs transition hover:border-[#C9B38C]"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[#5A3B0F]">
+                      <BedDouble className="h-4 w-4 shrink-0 text-[#8F5D19]" />
+                      {trip.lodging?.status === "booked"
+                        ? "已填酒店 · 已按住处算好附近景点与步行/地铁/打车费"
+                        : trip.lodging?.status === "unbooked"
+                          ? "还没订酒店 · 已按行程排好顺路酒店推荐与预订入口"
+                          : "住宿未选 · 可选「已订查交通费」或「未订推荐酒店」"}
+                    </span>
+                    <span className="shrink-0 font-semibold text-[#8F5D19]">
+                      去查看 ↓
+                    </span>
+                  </button>
+                )}
 
                 {trip.plans.length === 0 ? (
                   <section className="rounded-3xl border border-[#E5DFD3] bg-white p-8 text-center space-y-3">
@@ -2313,6 +2539,17 @@ export default function TripWorkspacePage() {
                       </button>
                     </div>
                   </section>
+                )}
+
+                {/* 酒店住宿与出发交通：已订显示附近景点 + 步行/地铁/打车费；未订按行程推荐酒店并可跳转预订 */}
+                {trip.plans.length > 0 && (
+                  <div id="trip-hotel-section">
+                    <TripHotelPanel
+                      trip={trip}
+                      onUpdateLodging={handleUpdateLodging}
+                      defaultPlanId={activePlan?.id ?? null}
+                    />
+                  </div>
                 )}
 
                 {trip.plans.length > 0 && (

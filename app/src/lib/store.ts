@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { MemberRecord, Trip } from "./types";
+import type { MemberRecord, Trip, TripLodging } from "./types";
+import { sanitizeTripLodging } from "./hangzhouLodging";
 import { buildPersonaCard } from "./rules";
 import { generateOpaqueToken } from "./session";
 
@@ -97,6 +98,7 @@ export function createCustomTrip(params: {
   startDate: string;
   organizerName?: string;
   passcode?: string | null;
+  lodging?: Partial<TripLodging> | null;
 }): { trip: Trip; organizer: MemberRecord } {
   const rand = generateOpaqueToken(4).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4) || "x1";
   const id = `trip-${Date.now().toString(36)}-${rand}`;
@@ -128,6 +130,7 @@ export function createCustomTrip(params: {
     startDate: params.startDate,
     timezone: "Asia/Shanghai",
     expectedCount: params.expectedCount,
+    lodging: sanitizeTripLodging(params.lodging, params.days),
     members: [organizer],
     revision: 0,
     status: "collecting",
@@ -412,6 +415,7 @@ export function seedHangzhouDemoTrip(prefillAll = true, isolated = true): Trip {
     startDate: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
     timezone: "Asia/Shanghai",
     expectedCount: 3,
+    lodging: sanitizeTripLodging({ status: "unset", nights: 1 }, 2),
     members: [
       makeMember("A", "小A", "organizer", inputA),
       makeMember("B", "小B", "member", inputB),

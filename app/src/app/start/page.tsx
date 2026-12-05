@@ -4,11 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BedDouble,
   KeyRound,
   UserPlus,
 } from "lucide-react";
 import { useFoxCompanion } from "@/components/FoxCompanionProvider";
 import { TravelLoadingBanner } from "@/components/TravelLoadingBanner";
+import {
+  HANGZHOU_HOTELS,
+  HANGZHOU_STAY_ZONES,
+  isHangzhouCity,
+} from "@/lib/hangzhouLodging";
+import type { TripLodgingStatus } from "@/lib/types";
 
 export default function HomePage() {
   const router = useRouter();
@@ -27,6 +34,10 @@ export default function HomePage() {
   const [startDate, setStartDate] = useState(() =>
     new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10)
   );
+  const [hotelStatus, setHotelStatus] = useState<TripLodgingStatus>("unbooked");
+  const [hotelId, setHotelId] = useState<string>("hz-ht-hubin");
+  const [customHotelName, setCustomHotelName] = useState<string>("");
+  const [customZoneId, setCustomZoneId] = useState<string>("hz-zone-hubin");
   const [loading, setLoading] = useState<"demo" | "custom" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,6 +115,27 @@ export default function HomePage() {
           startDate,
           organizerName: organizerName.trim(),
           passcode: passcode.trim() || null,
+          lodging: {
+            status: hotelStatus,
+            hotelId:
+              hotelStatus === "booked"
+                ? isHangzhouCity(city)
+                  ? hotelId
+                  : "custom"
+                : null,
+            hotelName:
+              hotelStatus === "booked" &&
+              (!isHangzhouCity(city) || hotelId === "custom")
+                ? customHotelName.trim()
+                : "",
+            zoneId:
+              hotelStatus === "booked" &&
+              isHangzhouCity(city) &&
+              hotelId === "custom"
+                ? customZoneId
+                : "hz-zone-hubin",
+            nights: Math.max(1, days > 1 ? days - 1 : 1),
+          },
         }),
       });
       const data = (await res.json()) as {
@@ -277,6 +309,96 @@ export default function HomePage() {
               当前共 {expectedCount} 人：含你在内，建队后还可邀请{" "}
               <span className="font-bold">{inviteOthersCount}</span> 位朋友通过链接加入。
             </p>
+
+            {/* 行前住宿询问：建队时即可选，进入问卷与方案页后也可随时修改 */}
+            <div className="rounded-2xl border border-[#E5DFD3] bg-[#FAF8F4] p-3.5 space-y-2.5">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-[#242B28]">
+                <BedDouble className="h-3.5 w-3.5 text-[#8F5D19]" />
+                这趟旅行，酒店订好了吗？
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHotelStatus("unbooked")}
+                  className={`cursor-pointer rounded-xl border px-3 py-2 text-left text-xs transition ${
+                    hotelStatus === "unbooked"
+                      ? "border-[#2E7D6F] bg-[#EEF7F4] font-semibold text-[#1E544A]"
+                      : "border-[#E5DFD3] bg-white text-[#5C6662] hover:border-[#C5C0B2]"
+                  }`}
+                >
+                  还没订酒店
+                  <span className="mt-0.5 block text-[10px] font-normal text-[#68746D]">
+                    出方案后按行程推荐并可跳转预订
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHotelStatus("booked")}
+                  className={`cursor-pointer rounded-xl border px-3 py-2 text-left text-xs transition ${
+                    hotelStatus === "booked"
+                      ? "border-[#8F5D19] bg-[#FDF6EA] font-semibold text-[#6F4812]"
+                      : "border-[#E5DFD3] bg-white text-[#5C6662] hover:border-[#C5C0B2]"
+                  }`}
+                >
+                  已订好酒店
+                  <span className="mt-0.5 block text-[10px] font-normal text-[#68746D]">
+                    按住处标附近景点与地铁/打车费
+                  </span>
+                </button>
+              </div>
+
+              {hotelStatus === "booked" &&
+                (isHangzhouCity(city) ? (
+                  <div className="space-y-2 pt-0.5">
+                    <select
+                      aria-label="选择已预订的杭州酒店"
+                      value={hotelId}
+                      onChange={(e) => setHotelId(e.target.value)}
+                      className="w-full rounded-xl border border-[#DDD6C7] bg-white px-3 py-2 text-xs text-[#242B28] focus:border-[#8F5D19] focus:outline-none"
+                    >
+                      {HANGZHOU_HOTELS.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.name}（{h.zone}）
+                        </option>
+                      ))}
+                      <option value="custom">其他酒店（手动输入）</option>
+                    </select>
+                    {hotelId === "custom" && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          maxLength={48}
+                          value={customHotelName}
+                          onChange={(e) => setCustomHotelName(e.target.value)}
+                          placeholder="输入酒店名称（选填）"
+                          className="rounded-xl border border-[#DDD6C7] bg-white px-3 py-2 text-xs text-[#242B28] focus:border-[#8F5D19] focus:outline-none"
+                        />
+                        <select
+                          aria-label="选择杭州酒店所在片区"
+                          value={customZoneId}
+                          onChange={(e) => setCustomZoneId(e.target.value)}
+                          className="rounded-xl border border-[#DDD6C7] bg-white px-3 py-2 text-xs text-[#242B28] focus:border-[#8F5D19] focus:outline-none"
+                        >
+                          {HANGZHOU_STAY_ZONES.map((z) => (
+                            <option key={z.id} value={z.id}>
+                              {z.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    maxLength={48}
+                    value={customHotelName}
+                    onChange={(e) => setCustomHotelName(e.target.value)}
+                    placeholder={`填写${city.trim() || "目的地"}酒店名或所在片区（选填）`}
+                    className="w-full rounded-xl border border-[#DDD6C7] bg-white px-3 py-2 text-xs text-[#242B28] focus:border-[#8F5D19] focus:outline-none"
+                  />
+                ))}
+            </div>
 
             <div>
               <label className="flex items-center gap-1.5 text-xs font-medium text-[#5C6662] mb-1.5">
