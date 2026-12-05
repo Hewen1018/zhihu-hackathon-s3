@@ -19,6 +19,8 @@ const PrivateInputSchema = z.object({
     .enum(["dedicated", "on_the_way", "decide_on_day", "skipped"])
     .optional()
     .default("skipped"),
+  sights: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+  foods: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
   wish: z.string().max(160).default(""),
 });
 

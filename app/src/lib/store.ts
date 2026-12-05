@@ -62,7 +62,14 @@ export function writeAllTrips(trips: Record<string, Trip>) {
 
 export function getTripById(id: string): Trip | null {
   const trips = readAllTrips();
-  if (trips[id]) return structuredClone(trips[id]);
+  if (trips[id]) {
+    const trip = structuredClone(trips[id]);
+    // 旧数据没有 lodgingStatus：已存了分店坐标就视为已订，否则视为还没定
+    if (!trip.lodgingStatus) {
+      trip.lodgingStatus = trip.bookedHotel ? "booked" : "not_yet";
+    }
+    return trip;
+  }
   // 兼容旧版直接访问 /trip/hz-demo
   if (id === "hz-demo") {
     return seedHangzhouDemoTrip(true, false);
@@ -138,6 +145,7 @@ export function createCustomTrip(params: {
     weatherSummary: null,
     needsRecheck: false,
     degradedNotes: [],
+    lodgingStatus: "unsure",
   };
 
   saveTrip(trip);
@@ -426,6 +434,7 @@ export function seedHangzhouDemoTrip(prefillAll = true, isolated = true): Trip {
     weatherSummary: null,
     needsRecheck: false,
     degradedNotes: [],
+    lodgingStatus: "unsure",
   };
 
   return saveTrip(trip);

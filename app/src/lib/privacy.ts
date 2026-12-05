@@ -152,6 +152,7 @@ export function toPublicTripView(
     revision: trip.revision,
     status: trip.status,
     finishedAt: trip.finishedAt,
+    bookedHotel: trip.bookedHotel,
     myVisitedStopKeys: actor.visitedStopKeys,
     currentTripDay: trip.currentTripDay,
     activePlanId: trip.activePlanId,

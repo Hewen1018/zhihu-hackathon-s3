@@ -36,28 +36,55 @@ export default async function History() {
   const ongoing = journeys.filter(j => !j.ended);
   const cities = [...new Set(journeys.filter(j => j.ended).map(j => j.city))];
   const lit = new Set(journeys.filter(j => j.stops.length).map(j=>j.city));
-  return <main className="mx-auto max-w-xl space-y-6 px-5 pt-20 pb-10">
-    <header className="relative overflow-hidden rounded-[2rem] bg-[#244d43] px-6 py-8 text-white">
-      <img src="/mascot/v7-travel/boat_full.png" alt="" className="absolute bottom-1 right-2 h-24 w-28 object-contain"/>
-      <p className="mb-2 text-sm text-[#e1d6ae]">已点亮 {lit.size} 座城市</p>
-      <h1 className="text-3xl font-semibold">我的旅行足迹</h1>
+  return <main className="mx-auto max-w-xl space-y-6 px-5 pt-20 pb-14">
+    {/* 页头：纯色渐变 + 足迹统计徽章（不放吉祥物） */}
+    <header className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#2b5d4f] via-[#244d43] to-[#1d3f37] px-6 py-8 text-white shadow-sm">
+      <span className="pointer-events-none absolute -right-2 top-2 text-6xl opacity-15">🗺️</span>
+      <span className="pointer-events-none absolute right-16 bottom-3 text-3xl opacity-15">📮</span>
+      <div className="relative flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold">我的旅行足迹</h1>
+          <p className="mt-1 text-sm text-[#f0e7c9]">把走过的路，攒成一本自己的集章册</p>
+        </div>
+        <div className="flex flex-col items-center rounded-2xl bg-white/15 px-4 py-2 backdrop-blur-sm">
+          <span className="text-2xl font-bold">{lit.size}</span>
+          <span className="text-[11px] text-[#f0e7c9]">点亮城市</span>
+        </div>
+      </div>
     </header>
-    {ongoing.map(j => <Link key={j.id} href={"/trip/"+j.id} className="flex items-center gap-3 rounded-2xl border border-[#bbd6c7] bg-[#ecf5ed] p-4">
-      <Compass size={24}/><span className="flex-1"><strong>{j.city}</strong><small className="block">正在游玩</small></span>回到行程 →</Link>)}
-    {!cities.length && <div className="rounded-2xl border border-dashed border-[#c6d5ca] p-5"><Stamp className="mb-3 text-[#907854]"/>旅行结束后，勾选自己去过的地点，城市就会在这里点亮。</div>}
-    {cities.map(city => <details key={city} className="rounded-3xl border border-[#d8ddcf] bg-[#fffdf7] p-5">
-      <summary className="cursor-pointer text-xl font-semibold">{city} <span className="ml-2 text-sm font-normal text-[#376952]">{lit.has(city) ? "已点亮" : "待补足迹"}</span></summary>
-      {journeys.filter(j => j.ended && j.city === city).map(j => <article key={j.id} className="mt-5 space-y-4 border-t pt-4">
-        <div className="flex justify-between text-sm"><time>{j.date}</time><Link href={"/trip/"+j.id} className="text-[#286a59] underline">编辑到访地点</Link></div>
-        {!j.stops.length && <p>还没有标记到访地点。</p>}
-        {j.stops.map(s => <section key={s.key} className="rounded-2xl bg-[#f4f2e9] p-4">
-          <p className="flex items-center gap-1 text-xs text-[#586955]"><MapPin size={14}/>第 {s.day} 天</p>
-          <h3 className="mt-1 font-semibold">{s.name}</h3>
-          {s.note && <p className="mt-1 text-sm text-[#536156]">{s.note}</p>}
-          <StopAlbum trip={j.id} stop={s.key} initial={s.photos}/>
-        </section>)}
-      </article>)}
+
+    {/* 进行中的旅行：更醒目的卡片 */}
+    {ongoing.map(j => <Link key={j.id} href={"/trip/"+j.id} className="group flex items-center gap-3 rounded-2xl border border-[#9fcdb6] bg-gradient-to-r from-[#eaf6ee] to-[#f4fbf5] p-4 shadow-sm transition hover:shadow-md">
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2e7d6f] text-white"><Compass size={22}/></span>
+      <span className="flex-1"><strong className="text-[#1f5e50]">{j.city}</strong><small className="block text-[#5c766a]">旅行进行中 · 点进去看到哪一步了</small></span>
+      <span className="text-sm font-semibold text-[#2e7d6f] transition group-hover:translate-x-0.5">回到行程 →</span>
+    </Link>)}
+
+    {/* 空状态：不放插画，只给一段简洁引导 */}
+    {!cities.length && <div className="flex flex-col items-center rounded-3xl border border-dashed border-[#c6d5ca] bg-[#fffdf7] p-7 text-center">
+      <p className="flex items-center gap-1.5 font-semibold text-[#2e6a59]"><Stamp size={18} className="text-[#907854]"/>还没有点亮的城市</p>
+      <p className="mt-1.5 max-w-xs text-sm text-[#60705f]">旅行结束后，勾选自己去过的地点，就会把这座城市盖上专属邮戳。</p>
+    </div>}
+
+    {/* 已点亮城市：集章册式卡片 */}
+    {cities.map(city => <details key={city} open className="overflow-hidden rounded-3xl border border-[#d8ddcf] bg-[#fffdf7] shadow-sm">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 bg-[#f3efe0] px-5 py-4 text-xl font-semibold text-[#2b4d43]">
+        <span className="flex items-center gap-2"><MapPin size={20} className="text-[#b5472e]"/>{city}</span>
+        <span className={`rounded-full px-3 py-1 text-xs font-medium ${lit.has(city) ? "bg-[#2e7d6f] text-white" : "border border-[#c6a97a] text-[#8a6a3a]"}`}>{lit.has(city) ? "✓ 已点亮" : "待补足迹"}</span>
+      </summary>
+      <div className="px-5 pb-5">
+        {journeys.filter(j => j.ended && j.city === city).map(j => <article key={j.id} className="mt-5 space-y-4 border-t border-[#e8e3d4] pt-4">
+          <div className="flex items-center justify-between text-sm"><time className="rounded-lg bg-[#f4f2e9] px-2.5 py-1 font-medium text-[#6b5a3c]">📅 {j.date}</time><Link href={"/trip/"+j.id} className="font-medium text-[#286a59] underline-offset-2 hover:underline">编辑到访地点</Link></div>
+          {!j.stops.length && <p className="rounded-xl bg-[#f8f6ee] px-3 py-4 text-center text-sm text-[#7a7363]">这趟还没标记到访地点，去行程里勾选吧。</p>}
+          {j.stops.map(s => <section key={s.key} className="rounded-2xl border border-[#ece7d6] bg-gradient-to-b from-[#f7f5ec] to-[#fcfbf4] p-4 shadow-[0_1px_0_#fff_inset]">
+            <p className="flex items-center gap-1 text-xs font-medium text-[#8a7a52]"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#e7ddc0] text-[10px] text-[#6b5a3c]">{s.day}</span>第 {s.day} 天 · 已盖章</p>
+            <h3 className="mt-1.5 text-base font-bold text-[#2b4d43]">{s.name}</h3>
+            {s.note && <p className="mt-1 text-sm leading-relaxed text-[#536156]">{s.note}</p>}
+            <StopAlbum trip={j.id} stop={s.key} initial={s.photos}/>
+          </section>)}
+        </article>)}
+      </div>
     </details>)}
-    <p className="text-xs text-[#606d64]">使用加入小队时的浏览器查看个人足迹和照片。</p>
+    <p className="text-center text-xs text-[#606d64]">使用加入小队时的浏览器，才能查看个人足迹和照片。</p>
   </main>;
 }

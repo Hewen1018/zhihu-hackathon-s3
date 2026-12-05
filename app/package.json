@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@rive-app/react-canvas": "^4.42.0",
+    "gcoord": "^1.0.7",
     "lucide-react": "^0.511.0",
     "motion": "^12.12.1",
     "msedge-tts": "^2.1.1",

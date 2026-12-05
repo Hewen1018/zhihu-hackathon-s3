@@ -1,3 +1,4 @@
+import { fillCityStops, placeWishes, resolveWishes } from "./travelLookup";
 import { sanitizeGroupMessage } from "./privacy";
 import {
   checkBudgetScopeClarity,
@@ -38,55 +39,16 @@ function summarizeAnonymousWishes(
   allInputs: MemberPrivateInput[],
   days: DayPlan[]
 ): WishPlacement[] {
-  const rawWishes = allInputs
-    .map((i) => i.wish.trim())
-    .filter((w) => w.length > 0);
   const placed: WishPlacement[] = [];
-  const seen = new Set<string>();
-
-  for (const w of rawWishes) {
-    const short = w.length > 20 ? `${w.slice(0, 20)}…` : w;
-    if (seen.has(short)) continue;
-    seen.add(short);
-
-    let matched: { day: number; stopName: string } | null = null;
-    if (/晨光|早起|日出|拍照|断桥|白堤/.test(w)) {
-      const s = days[0]?.stops[0];
-      if (s) matched = { day: days[0].day, stopName: s.name };
-    } else if (/片儿川|面|吃|美食|菜|馆/.test(w)) {
-      const meal = days.flatMap((d) =>
-        d.stops
-          .filter((s) => s.category === "meal")
-          .map((s) => ({ day: d.day, stopName: s.name }))
-      )[0];
-      if (meal) matched = meal;
-    } else if (/船|运河|水上巴士|西溪|茶|晒太阳|散步|歇|湖/.test(w)) {
-      const restOrLake = days.flatMap((d) =>
-        d.stops
-          .filter(
-            (s) =>
-              s.category === "rest" ||
-              /湖|茶|船|公园|长椅|咖啡/.test(s.name)
-          )
-          .map((s) => ({ day: d.day, stopName: s.name }))
-      )[0];
-      if (restOrLake) matched = restOrLake;
-    }
-
-    if (!matched) {
-      const fallbackDay = days[Math.min(placed.length, days.length - 1)] ?? days[0];
-      const fallbackStop = fallbackDay?.stops[0];
-      if (fallbackDay && fallbackStop) {
-        matched = { day: fallbackDay.day, stopName: fallbackStop.name };
+  for (const input of allInputs) {
+    for (const [category, wishes] of [["meal", input.foods ?? []], ["sight", input.sights ?? []]] as const) {
+      for (const wish of wishes) {
+        if (placed.some(p => p.wishSummary === wish)) continue;
+        for (const d of days) {
+          const stop = d.stops.find(s => (category === "meal" ? s.category === "meal" : s.category !== "meal") && s.name.includes(wish));
+          if (stop) { placed.push({wishSummary:wish, day:d.day, stopName:stop.name}); break; }
+        }
       }
-    }
-
-    if (matched) {
-      placed.push({
-        wishSummary: short,
-        day: matched.day,
-        stopName: matched.stopName,
-      });
     }
   }
   return placed;
@@ -124,11 +86,13 @@ function buildPracticalSummary(
       ? `点菜时会尽量避开队内不太偏好的口味（共 ${softAvoids.length} 项软偏好，均支持自由单点调整）。`
       : null;
 
+  const placed = summarizeAnonymousWishes(allInputs, days);
   return {
     maxSingleWalkMinutes,
     restSpotsCount: restStops.length,
     restSpotsList,
-    wishesPlaced: summarizeAnonymousWishes(allInputs, days),
+    wishesPlaced: placed,
+    pendingWishes: [...new Set(allInputs.flatMap(i => [...i.sights ?? [], ...i.foods ?? []]))].filter(w => !placed.some(p => p.wishSummary === w)),
     softDietaryNote,
   };
 }
@@ -148,7 +112,7 @@ function buildHangzhouDays(params: {
     ? Math.max(10, Math.min(15, strictestWalk - 2))
     : 26;
 
-  const wishesText = allInputs.map((i) => i.wish).join(" ");
+  const wishesText = allInputs.flatMap(i => [i.wish, ...(i.foods ?? []), ...(i.sights ?? [])]).join(" ");
   const wantsMorningPhoto = /晨光|日出|拍照|断桥/.test(wishesText);
   const wantsNoodles = /片儿川|面/.test(wishesText);
   const detourOnWay = allInputs.some((i) => i.detour === "on_the_way");
@@ -174,7 +138,7 @@ function buildHangzhouDays(params: {
             earlyPlan: wantsMorningPhoto
               ? "08:00 断桥 -> 白堤人少晨光平路慢走拍照（途中随时长椅歇脚）"
               : "08:30 白堤树荫慢走赏湖景",
-            latePlan: "睡到自然醒，10:30 后乘地铁直达龙翔桥逛湖滨",
+            latePlan: "睡到自然醒，10:30 后出发去湖滨，出行方式待核实",
             meetupTime: "12:00",
             meetupPlace: "湖滨一公园（地铁龙翔桥 C 口湖边牌坊旁）",
           },
@@ -301,23 +265,6 @@ function buildHangzhouDays(params: {
         },
       ];
 
-  // 额外候选爬山点，用来检验守门员对「明确不想爬山」的一票否决
-  const blockedClimbStop: PlanStop = {
-    id: `hz-blocked-climb-${strategy}`,
-    time: "09:00",
-    name: "宝石山 / 北高峰徒步登顶",
-    category: "sight",
-    walkMinutes: 45,
-    walkStatus: "ok",
-    estimatedCostPerPerson: 0,
-    openingStatus: "全天开放",
-    dietarySuitability: "ok",
-    tags: ["爬山", "高体力"],
-    zhihuTip: "视野极好但需连续爬坡台阶。",
-    sourceUrl: null,
-    sourceTitle: null,
-  };
-
   const days: DayPlan[] = [
     {
       day: 1,
@@ -328,7 +275,7 @@ function buildHangzhouDays(params: {
           : "全员 10:30 同频慢逛西湖平路",
       meetTime: strategy === "split_regroup" ? "12:00" : "10:30",
       meetPlace: "湖滨一公园（地铁龙翔桥 C 口）",
-      stops: [day1Morning, day1Meal, ...day1AfternoonStops, blockedClimbStop],
+      stops: [day1Morning, day1Meal, ...day1AfternoonStops],
     },
   ];
 
@@ -337,7 +284,7 @@ function buildHangzhouDays(params: {
     days.push({
       day: 2,
       locked: false,
-      theme: "运河老街平路慢逛 + 3 块钱水上巴士",
+      theme: "运河老街与水上巴士备选",
       meetTime: "10:30",
       meetPlace: "小河直街南口",
       stops: [
@@ -376,20 +323,18 @@ function buildHangzhouDays(params: {
         {
           id: `hz-d2-${strategy}-3`,
           time: "14:30 - 16:00",
-          name: "水上巴士 1 号线（武林门 <-> 拱宸桥，坐船看运河）",
+          name: "运河水上巴士（码头与班次待核实）",
           category: "rest",
           walkMinutes: 8,
           walkStatus: "ok",
-          estimatedCostPerPerson: 3,
-          openingStatus: "班次约 30 分钟一班，具体时刻待核实",
+          estimatedCostPerPerson: null,
+          openingStatus: "当天航线、班次与票价待核实",
           dietarySuitability: "ok",
           restNote: "全程坐船吹风看运河两岸，完全不费腿",
           tags: ["平路", "省钱", "省体力", "歇脚"],
-          zhihuTip: firstTitle
-            ? "结合知乎口碑省力玩法：3 块钱坐水上巴士看运河两岸，不用暴走。"
-            : "杭州运河常规省力玩法：3 块钱坐水上巴士看运河两岸（班次待出发前核对）。",
-          sourceUrl: firstRef,
-          sourceTitle: firstTitle,
+          zhihuTip: "出发前核对当天运营公告，再决定是否坐船。",
+          sourceUrl: null,
+          sourceTitle: null,
         },
       ],
     });
@@ -717,6 +662,13 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
         strictestWalk,
       });
 
+  const resolvedWishes = await resolveWishes(trip.city, allInputs);
+  placeWishes(splitDays, allInputs, resolvedWishes);
+  placeWishes(slowDays, allInputs, resolvedWishes);
+  if(!isHangzhou){
+    await Promise.all([splitDays,slowDays].map(days=>fillCityStops(trip.city,days,resolvedWishes).catch(()=>undefined)));
+  }
+
   // 严格统计真实作息与同行意愿（绝不把 skipped 算成 flexible/together）
   const hasEarly = allInputs.some((i) => i.morning === "early");
   const hasLate = allInputs.some((i) => i.morning === "late");
@@ -759,6 +711,13 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
     allInputs,
     budgetNote: budgetCheck.note,
   });
+  for (const plan of [splitOption, slowOption]) {
+    const summary=plan.practicalSummary;
+    if (summary) summary.wishNotes=Object.fromEntries((summary.pendingWishes ?? []).map(name=>[
+      name,resolvedWishes.has(name) ? "已有地点资料，本版没有能兼顾集合与休息的合适时段。" : "还没确认具体地点或供应这道菜的店，暂留备选。"
+    ]));
+  }
+
 
   // 答案真的改变排序与主打方案：大家都想一路同行时，优先推荐「共同路线」排第 1！
   const plans = preferTogetherFirst
@@ -1090,7 +1049,7 @@ export async function replanMidTrip(
         {
           id: `replan-easy-2-${Date.now()}`,
           time: "13:00 - 14:30",
-          name: "打车直达口碑小馆吃午饭 + 顺路轻松返程",
+          name: "午餐后返程（接驳方式待核实）",
           category: "meal",
           walkMinutes: 6,
           walkStatus: "ok",

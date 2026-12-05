@@ -38,6 +38,8 @@ export interface MemberPrivateInput {
   /** 具体取舍题：想吃的名店面馆要多坐 40 分钟车怎么选 */
   detour?: DetourPreference;
   wish: string;
+  sights?: string[];
+  foods?: string[];
 }
 
 export interface MemberRecord {
@@ -72,6 +74,8 @@ export interface MorningSplitDetail {
 }
 
 export interface PlanStop {
+  poiName?: string;
+  poi?: { id:string; name:string; location:string; cityname:string };
   id: string;
   time: string;
   name: string;
@@ -110,6 +114,8 @@ export interface PlanPracticalSummary {
   restSpotsCount: number;
   restSpotsList: string[];
   wishesPlaced: WishPlacement[];
+  pendingWishes?: string[];
+  wishNotes?: Record<string,string>;
   softDietaryNote: string | null;
 }
 
@@ -215,6 +221,14 @@ export interface Trip {
   members: MemberRecord[];
   revision: number;
   finishedAt?: string;
+  bookedHotel?: import("./atlas").MapPlace;
+  /**
+   * 住宿状态：
+   * - unsure  还没想过住哪
+   * - not_yet 决定先不定酒店，让知伴按片区给建议
+   * - booked  已经订好，bookedHotel 里是具体分店坐标
+   */
+  lodgingStatus?: "unsure" | "not_yet" | "booked";
   status: "collecting" | "negotiating" | "options_ready" | "in_trip";
   currentTripDay: number;
   activePlanId: string | null;
@@ -277,6 +291,14 @@ export interface PublicTripView {
   revision: number;
   status: Trip["status"];
   finishedAt?: string;
+  bookedHotel?: import("./atlas").MapPlace;
+  /**
+   * 住宿状态：
+   * - unsure  还没想过住哪
+   * - not_yet 决定先不定酒店，让知伴按片区给建议
+   * - booked  已经订好，bookedHotel 里是具体分店坐标
+   */
+  lodgingStatus?: "unsure" | "not_yet" | "booked";
   myVisitedStopKeys?: string[];
   currentTripDay: number;
   activePlanId: string | null;

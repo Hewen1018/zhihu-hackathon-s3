@@ -121,6 +121,8 @@ export default function TripWorkspacePage() {
   const [morning, setMorning] = useState<MorningPreference>("skipped");
   const [meetup, setMeetup] = useState<MeetupPreference>("skipped");
   const [detour, setDetour] = useState<DetourPreference>("skipped");
+  const [sights, setSights] = useState("");
+  const [foods, setFoods] = useState("");
   const [wish, setWish] = useState<string>("");
 
   // 草案确认弹窗提示
@@ -190,6 +192,7 @@ export default function TripWorkspacePage() {
       setMorning("skipped");
       setMeetup("skipped");
       setDetour("skipped");
+      setSights(""); setFoods("");
       setWish("");
       return;
     }
@@ -210,6 +213,7 @@ export default function TripWorkspacePage() {
     setMorning(p.morning ?? "skipped");
     setMeetup(p.meetup ?? "skipped");
     setDetour(p.detour ?? "skipped");
+    setSights((p.sights ?? []).join("、")); setFoods((p.foods ?? []).join("、"));
     setWish(p.wish);
   }, []);
 
@@ -644,6 +648,8 @@ export default function TripWorkspacePage() {
           morning,
           meetup,
           detour,
+          sights: sights.split(/[、，,\n]/).map(s => s.trim()).filter(Boolean),
+          foods: foods.split(/[、，,\n]/).map(s => s.trim()).filter(Boolean),
           wish: wish.trim(),
         }),
       });
@@ -1517,6 +1523,13 @@ export default function TripWorkspacePage() {
                   onSubmit={handleSavePrivate}
                   className="rounded-3xl border border-[#E5DFD3] bg-white p-5 shadow-sm space-y-5"
                 >
+                    <fieldset className="space-y-3 rounded-2xl border border-[#bdd1be] bg-[#f4f8ef] p-4">
+                      <legend className="px-2 text-base font-bold">我的{trip.city}心愿单</legend>
+                      <p className="text-xs text-[#536658]">只写地点或菜名，会匿名汇总进方案。多项用顿号隔开，也可以留空。</p>
+                      <label className="block text-sm">想去的景点<input value={sights} onChange={e => setSights(e.target.value)} placeholder="例如：断桥、柳浪闻莺" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
+                      <label className="block text-sm">想吃的美食或餐厅<input value={foods} onChange={e => setFoods(e.target.value)} placeholder="例如：片儿川、想去的店名" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
+                      <label className="block text-sm">其他玩法（选填）<input value={wish} maxLength={160} onChange={e => setWish(e.target.value)} placeholder="例如：想在清晨拍照" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
+                    </fieldset>
                   {/* 保密树洞区：聚焦触发知伴捂眼保密态 */}
                   <div
                     ref={privateBoxRef}
@@ -1726,18 +1739,7 @@ export default function TripWorkspacePage() {
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block text-xs text-[#5C6662] mb-1">
-                        4. 有什么地方特别想去？（可跳过）
-                      </label>
-                      <input
-                        type="text"
-                        value={wish}
-                        onChange={(e) => setWish(e.target.value)}
-                        placeholder="例如：西湖边拍晨光 / 吃一碗片儿川 / 坐水上巴士"
-                        className="w-full rounded-xl border border-[#E5DFD3] bg-[#FAF8F4] px-3 py-2.5 text-sm focus:border-[#2E7D6F] focus:bg-white focus:outline-none"
-                      />
-                    </div>
+
                   </div>
 
                   {/* 草案确认条（未全员填完时提醒先等大家或明确生成草案） */}
@@ -1995,8 +1997,39 @@ export default function TripWorkspacePage() {
                           </p>
                         </div>
 
+                        {/* 方案对比阶段只给纯文字摘要，直观看满意/不满意；地图等计划确定后在下方独立模块生成 */}
                         {/* 先展示核心决策摘要：每天集合时间、共同活动、步行负担与歇脚点 */}
                         <div className="rounded-2xl bg-[#FAF8F4] border border-[#EFEAE0] p-3.5 space-y-2.5 text-xs">
+                          {/* 一眼看懂这版满意在哪、还有哪些待商量 */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EC] px-2.5 py-1 font-semibold text-[#1F7A52]"
+                              title="越高说明越照顾到大家填写的偏好"
+                            >
+                              ✓ 全队契合度 {plan.fitScore}%
+                            </span>
+                            {ps && ps.wishesPlaced.length > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EC] px-2.5 py-1 font-semibold text-[#1F7A52]">
+                                ✓ 已排入 {ps.wishesPlaced.length} 个心愿
+                              </span>
+                            )}
+                            {ps?.pendingWishes?.length ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF3DD] px-2.5 py-1 font-semibold text-[#9A6B1E]">
+                                ⚠ {ps.pendingWishes.length} 个心愿待商量
+                              </span>
+                            ) : null}
+                            {plan.blockingChecks.length > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#FDECE6] px-2.5 py-1 font-semibold text-[#B5472E]">
+                                ⚠ {plan.blockingChecks.length} 处待核实
+                              </span>
+                            )}
+                            {!ps?.pendingWishes?.length &&
+                              plan.blockingChecks.length === 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EC] px-2.5 py-1 font-semibold text-[#1F7A52]">
+                                  ✓ 全员心愿都安排上了
+                                </span>
+                              )}
+                          </div>
                           <div className="space-y-1.5">
                             {plan.days.map((day) => {
                               const splitStop = day.stops.find(
@@ -2060,6 +2093,7 @@ export default function TripWorkspacePage() {
                               </div>
                             </div>
                           )}
+                          {ps?.pendingWishes?.length ? <div><strong>暂留备选</strong>{ps.pendingWishes.map(w=><p key={w}>{w} · {ps.wishNotes?.[w] ?? "本版路线未安排，位置或时段待核实。"}</p>)}</div> : null}
                           {ps?.softDietaryNote && (
                             <p className="text-[11px] text-[#6D563F]">
                               {ps.softDietaryNote}
@@ -2628,6 +2662,26 @@ export default function TripWorkspacePage() {
 
                 {activePlan && (
                   <section className="space-y-3">
+                    {/* 地图已独立成「旅行地图」页，这里只放一个入口，不再内嵌地图 */}
+                    <a
+                      href="/map"
+                      className="flex items-center justify-between gap-2 rounded-3xl border border-[#2E7D6F]/30 bg-gradient-to-b from-[#F4FAF8] to-white p-4 shadow-sm"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="text-lg">🗺️</span>
+                        <span>
+                          <span className="block text-sm font-bold text-[#1F5E50]">
+                            打开旅行地图
+                          </span>
+                          <span className="block text-[11px] text-[#5C6662]">
+                            计划已确定，去地图看看路线顺不顺、到哪一步了
+                          </span>
+                        </span>
+                      </span>
+                      <span className="text-sm font-semibold text-[#2E7D6F]">
+                        进入 →
+                      </span>
+                    </a>
                     {activePlan.days.map((day) => {
                       const isLocked =
                         day.locked || day.day < trip.currentTripDay;
