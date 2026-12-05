@@ -16,6 +16,7 @@ Thumbs.db
 
 # Next.js 与本地运行数据
 .next/
+.next-dev/
 out/
 *.tsbuildinfo
 app/.data/

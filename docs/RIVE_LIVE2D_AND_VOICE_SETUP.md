@@ -1,8 +1,4 @@
-# 2D 骨骼模型（Rive / Live2D）与 10 岁男童自然语音接入指南
-
-> 本文档面向「知伴 · SyncTrip」团队：代码侧的 Rive 运行时加载器、跨页安静走位舞台、以及硅基流动 `CosyVoice2` / `Fish Audio` 童声后端均已接通，只需按下面两步放入模型文件或填入密钥即可直接生效。
-
----
+# 知伴的 2D 骨骼与语音接入
 
 ## 一、如何替换成你们制作/找到的 2D 骨骼模型
 
@@ -28,26 +24,10 @@
 
 ---
 
-## 二、如何 3 分钟接入“10 岁可爱稚嫩小男孩”自然音色
+## 二、当前语音配置
 
-微软 `YunxiNeural` 机械音已彻底移除。当前后端 [api/tts/route.ts](file:///D:/zhihu-hackathon-s3/app/src/app/api/tts/route.ts) 原生支持 **硅基流动 `CosyVoice2-0.5B`** 与 **`Fish Audio`**（均支持零样本声音复刻，呼吸感和少儿稚嫩感很自然）。
+服务端读取 `app/.env.local` 的 SILICONFLOW_API_KEY。模型为 FunAudioLLM/CosyVoice2-0.5B；SILICONFLOW_VOICE_URI 留空时使用该模型的 diana，显式配置可覆盖。角色台词见 [对话规范](synctrip.md)。
 
-### 推荐方案：硅基流动 SiliconFlow（注册送免费额度）
+短台词按一次完整发言生成，让模型根据每个意群的作用改变重音和速度。私聊第一句轻一些，提办法时回到日常语速；公开商量时读清地点和集合时间，选项之间只短停。确需分片时先检查首尾静音，保留辅音与呼吸，只在无声边界做短淡入淡出。不要在每个逗号后机械补相同长度的空白。
 
-1. **拿 API Key**：注册登录硅基流动控制台，创建一个 API Key。
-2. **准备 5–15 秒 10 岁小男孩干净录音**：找一段清晰、无背景音乐的小男孩说话音频（MP3/WAV）及对应的台词文字。
-3. **在 `app/.env.local` 填入 Key**（参考 [app/.env.example](file:///D:/zhihu-hackathon-s3/app/.env.example)，`.env.local` 不会被传到 GitHub）：
-   ```env
-   SILICONFLOW_API_KEY=你的硅基流动Key
-   SILICONFLOW_TTS_MODEL=FunAudioLLM/CosyVoice2-0.5B
-   SILICONFLOW_VOICE_URI=
-   ```
-4. **一键上传克隆音色 URI**：重启本地服务后，调用已写好的 `POST /api/tts/clone`（传入 `audio` 文件和 `referenceText`），或在硅基流动官网控制台上传，拿到返回的 `speech:...` URI 后填进 `SILICONFLOW_VOICE_URI=...`，重启服务即刻全站发声（同句自动本地缓存 MP3，不重复扣费）。
-
-### 备选方案：Fish Audio
-
-若使用 Fish Audio，在 `app/.env.local` 填入以下两行即可自动走 Fish Audio 通道：
-```env
-FISH_AUDIO_API_KEY=你的FishAudioKey
-FISH_AUDIO_REFERENCE_ID=你选定或克隆的10岁男童音色ID
-```
+试听时重点听三个位置：第二个分句有没有重新起腔、句中有没有意外断开的空白、最后几个字有没有越拖越慢。静音或合成失败时仍显示完整文字。

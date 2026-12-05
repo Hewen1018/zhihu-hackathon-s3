@@ -72,7 +72,7 @@ class FoxVoiceController {
         error?: string;
       };
       if (info.configured === false) {
-        cb.onUnconfigured?.(info.message || "尚未配置 10 岁男童自然语音密钥");
+        cb.onUnconfigured?.(info.message || "尚未配置语音服务");
       }
     } catch {
       // 网络异常或未配语音时静默结束，绝不制造假口型闪烁

@@ -771,27 +771,18 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
         { ...slowOption, title: "备选方案 B · 全员一路同行，松弛共同路线" },
       ];
 
-  const draftPrefix = isDraft
-    ? `这是基于目前 ${submittedCount}/${trip.expectedCount} 人填写的草案（等最后一位朋友补完后再点刷新就会更新）。`
-    : "";
-
-  const fallbackMsg = `${draftPrefix}${
-    preferTogetherFirst
-      ? `大家更偏向一路同行，我优先排了一套不赶早、留足歇脚座位的共同路线，也备了一套上午可分头的走法供投票。`
-      : `大家早晚作息稍微错开了一点，我优先排了“上午各自舒展、12 点湖边碰头”的方案，也备了一套全程同行版供投票。`
-  }`;
-
-  const zhidaPrompt = `你是朋友出游助手小雪狐“知伴”。现在有${trip.expectedCount}人小队要去${trip.city}玩${trip.days}天，请用35-60字自然克制的口吻介绍两套路线方案供大家投票。严禁点名或泄露任何人的预算、步行上限、忌口或过敏。`;
-  const zhidaRes = await askZhida(zhidaPrompt, "zhida-fast-1p5");
-  if (zhidaRes.degraded && zhidaRes.reason) {
-    degradedNotes.push(`知乎直答话术降级：${zhidaRes.reason}`);
+  let invitation = "路线排好了。先看看哪一段最想留，其他地方还可以商量。";
+  if (hasEarly && hasLate) {
+    const meet = splitOption.days[0]?.meetTime;
+    invitation = meet
+      ? `上午可以各自出门，${meet} 再碰头。要是更想一路聊天，也可以选晚点一起走的那版。早上就一起走，还是碰头以后再一起逛？`
+      : "上午可以各自出门，也可以晚点一起走。你们更想在哪一段一起逛？";
+  } else if (allInputs.some(i => i.detour === "dedicated") && allInputs.some(i => i.detour === "on_the_way")) {
+    invitation = "那家想吃的店，可以给它单留一段时间，也可以午饭先在沿途找。你们更想一起去吃，还是把这段时间留给逛街？";
   }
-
-  const rawMsg =
-    zhidaRes.ok && zhidaRes.text
-      ? `${draftPrefix}${zhidaRes.text.slice(0, 120)}`
-      : fallbackMsg;
-  const foxMessage = sanitizeGroupMessage(rawMsg, trip);
+  const foxMessage = isDraft
+    ? `先看个草案。目前有 ${submittedCount} 人填好了，等 ${trip.expectedCount} 人都填完，还能再排一次。`
+    : invitation;
 
   const nextRevision = trip.revision + 1;
   const updated: Trip = {
@@ -891,7 +882,7 @@ export function swapMealStopInTrip(
     ...trip,
     plans: nextPlans,
     foxMood: "present",
-    foxMessage: `已把未核实的餐点换成更稳妥的「${swappedName}」，现在可以安心继续投票或拍板了。`,
+    foxMessage: `这顿换成了「${swappedName}」。具体能吃哪些菜，还要跟店里确认。`,
   };
   return { ok: true, swappedStopName: swappedName, trip: updated };
 }
@@ -1432,7 +1423,7 @@ export function createChangeProposal(
   const choice2: ProposalChoiceOption = {
     id: "split_rest_and_walk",
     title: "选项 2 · 分段兼顾（想歇的坐茶座，想走的继续逛）",
-    tagline: `保留原步行路线给想继续走的朋友，同时安排湖边茶座给累了的朋友，16:30 准点碰头。`,
+    tagline: `下午可以沿原路线逛，也可以找个地方坐坐，16:30 准点碰头。`,
     meetTime: "16:30",
     meetPlace: `${oldMeetPlace} 附近咖啡馆`,
     meetupTimeChanged: false,
@@ -1462,20 +1453,18 @@ export function createChangeProposal(
     lockedDays,
     lockedDaysNotice: check.lockedDaysNotice,
     choices: [choice1, choice2],
-    responses: {
-      [params.proposerId]: "all_relaxed",
-    },
+    responses: {},
   };
 
   const whoLabel = params.isGentleRelay
-    ? "有成员通过知伴提出一个行程调整建议"
-    : `${params.proposerName} 提出一个行程调整建议`;
+    ? "有个走法想跟大家商量一下"
+    : `${params.proposerName} 想跟大家商量一下路线`;
 
   const updated: Trip = {
     ...trip,
     activeProposal: proposal,
     foxMood: "care",
-    foxMessage: `${whoLabel}（${params.scenario}）。原计划暂未改动，我整理了「全员改轻松」和「分段兼顾、16:30 汇合」两种走法，大家看清楚差异再一起决定。`,
+    foxMessage: `${whoLabel}。午饭照旧。${isRain ? "下午可以一起找个室内地方避雨，想接着逛的话，先看看雨势。" : "下午可以一起喝杯茶。要是还有地方想逛，也可以分开走一段。"}分开的话，咱们约 ${choice2.meetTime} 再碰头。原路线也留着，大家选选看。`,
   };
 
   return { ok: true, trip: updated, proposal };
@@ -1523,7 +1512,7 @@ export function applyOrDismissChangeProposal(
         ...trip,
         activeProposal: null,
         foxMood: "idle",
-        foxMessage: "大家商量后决定维持原定计划，原路线一点没动。",
+        foxMessage: "那就照原来的路线走。",
       },
     };
   }
@@ -1549,7 +1538,7 @@ export function applyOrDismissChangeProposal(
   });
 
   const nextRevision = trip.revision + 1;
-  const foxMessage = `已按大家商量选定的「${chosen.title}」更新第 ${proposal.targetDays.join("、")} 天安排，前序已走完日程保持锁定。`;
+  const foxMessage = `第 ${proposal.targetDays.join("、")} 天改成了「${chosen.title}」。集合时间是 ${chosen.meetTime}。`;
 
   return {
     ok: true,

@@ -89,7 +89,7 @@ export default function HomePage() {
       mode: "floating",
       el: customCardRef.current,
       mood: "present",
-      text: `好嘞，露营车发车！这就帮你们建一趟去${city.trim()}的 ${expectedCount} 人小队！`,
+      text: `去${city.trim()}，${expectedCount} 个人。正在准备邀请链接。`,
       speak: false,
     });
     try {
@@ -177,7 +177,7 @@ export default function HomePage() {
                 ? "绿皮小火车发车，正在开辟全新的独立单人试玩房..."
                 : `知伴露营车发车！正在创建「${city.trim()}」${expectedCount} 人专属小队...`
             }
-            steps={["创建小队房间", "生成专属邀请链接", "开启各自保密树洞"]}
+            steps={["创建小队房间", "生成专属邀请链接", "准备填写"]}
           />
         )}
 

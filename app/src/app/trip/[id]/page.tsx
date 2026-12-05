@@ -350,7 +350,7 @@ export default function TripWorkspacePage() {
           // 并发抢占落败满员时，立刻刷新为满员预览并触发知伴 403 守门拦人！
           void fetchTrip(undefined, false);
         } else if (data.code === "WRONG_PASSCODE") {
-          say("口令不对哦，别急，这次没有占名额，向发起人核对一下再试吧！", "guard", {
+          say("口令没对上。找发起人确认一下，再试一次。", "guard", {
             speak: false,
             holdMs: 3600,
             stageMode: "floating",
@@ -696,8 +696,8 @@ export default function TripWorkspacePage() {
           mode: "top_perch",
           el: firstPlanCardRef.current ?? plansTabRef.current ?? headerRef.current,
           mood: "present",
-          text: "两种走法都排好了。先看看几点碰头，再挑你们喜欢的那条。",
-          speak: true,
+          text: data.trip!.foxMessage,
+          speak: false,
         });
       }, 120);
     } catch (err) {
@@ -768,7 +768,7 @@ export default function TripWorkspacePage() {
     setBusyVariant("train");
     setBusySteps(["听清你的疑问", "知乎直答过滤隐私思考", "给出高情商答复"]);
     setBusyMsg("让我看看这段行程…");
-    say("让我想想怎么跟大家说才不踩雷...", "thinking", { speak: false });
+    say("我看看这段怎么安排的。", "thinking", { speak: false });
     try {
       const res = await fetch(`/api/trips/${tripId}/qa`, {
         method: "POST",
@@ -904,7 +904,7 @@ export default function TripWorkspacePage() {
       setTrip(data.trip);
       setProposalNote("");
       say(
-        "要一起慢下来，还是各逛一会儿再碰头？两种走法都放在这儿了。",
+        data.trip.foxMessage,
         "care",
         { speak: false }
       );
@@ -964,7 +964,7 @@ export default function TripWorkspacePage() {
         throw new Error(data.error || "应用调整方案失败");
       }
       setTrip(data.trip);
-      say("好，接下来按新安排走。我们再看一眼在哪儿碰头。", "care", { speak: true });
+      say(data.trip.foxMessage, "care", { speak: false });
       showNotice(data.message || "已按商量结果更新剩余日程。");
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "更新行程失败");
@@ -2377,8 +2377,13 @@ export default function TripWorkspacePage() {
                       {/* 全员实时表态进度条 */}
                       <div className="rounded-xl bg-white border border-[#E5DFD3] p-2.5 space-y-1.5">
                         <div className="text-[11px] font-semibold text-[#5C6662]">
-                          全队表态情况：
+                          大家目前的想法
                         </div>
+                        {new Set(Object.values(trip.activeProposal.responses)).size > 1 && (
+                          <p className="my-2 text-sm text-[#35483f]">
+                            看来大家想留的那段不太一样。先说说各自最想保留哪一站？可以只改那一段，原行程先留着。
+                          </p>
+                        )}
                         <div className="flex flex-wrap gap-1.5">
                           {trip.members.map((m) => {
                             const r = trip.activeProposal!.responses[m.id];

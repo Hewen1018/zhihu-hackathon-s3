@@ -132,7 +132,7 @@ export function FoxCompanionProvider({
   );
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [mouthOpen, setMouthOpen] = useState(0);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [voiceConfigured, setVoiceConfigured] = useState(true);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [targetPoint, setTargetPoint] = useState<TargetPoint | null>(null);

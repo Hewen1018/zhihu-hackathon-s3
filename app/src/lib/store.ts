@@ -125,7 +125,7 @@ export function createCustomTrip(params: {
     planIsDraft: false,
     planSubmittedSnapshot: 0,
     foxMood: "welcome",
-    foxMessage: `小队建好啦！含你在内共 ${params.expectedCount} 人，复制邀请链接发给另外 ${remaining} 位朋友吧，你自己也可以先填保密树洞。`,
+    foxMessage: `去${params.city}的小队建好了。把链接发给另外 ${remaining} 位朋友就行。`,
     plans: [],
     votes: {},
     qaHistory: [],
@@ -273,8 +273,8 @@ export function joinTripMember(params: {
   trip.foxMood = "welcome";
   trip.foxMessage =
     left === 0
-      ? `欢迎 ${finalName} 加入！${trip.expectedCount} 位朋友都到齐了，各自把心里话填进保密树洞吧。`
-      : `欢迎 ${finalName} 加入小队！还剩 ${left} 个名额，你可以先填自己的私密底线。`;
+      ? `${finalName} 来了，人到齐了。大家各自选选想怎么玩吧。`
+      : `${finalName} 加入了，还可以邀请 ${left} 人。`;
 
   saveTrip(trip);
   return { ok: true, alreadyJoined: false, trip, member: newMember };

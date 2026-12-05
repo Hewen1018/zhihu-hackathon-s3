@@ -58,14 +58,14 @@ export async function POST(
       trip.foxMood = "thinking";
       trip.foxMessage =
         trip.planIsDraft && done >= trip.expectedCount
-          ? `最后一位朋友也填完啦（${done}/${trip.expectedCount}）！点一下「更新共同方案」，我立刻把草案刷新成全员正式版。`
-          : "有成员更新了自己的底线或偏好，小雪狐已记在树洞里。建议刷新一次共同方案，确保新条件也被顾及到。";
+          ? `大家都填好了，可以按最新的想法再排一次。`
+          : "填写内容有更新，重新排一次就能用上。";
     } else {
       trip.foxMood = done >= trip.expectedCount ? "present" : "idle";
       trip.foxMessage =
         done >= trip.expectedCount
-          ? `全员 ${done}/${trip.expectedCount} 位的想法都已锁进保密树洞！现在可以生成共同方案了。`
-          : `已收到 ${done}/${trip.expectedCount} 位朋友的想法，其余朋友点邀请链接加入填写后就能出正式方案。`;
+          ? `大家都填好了，可以排路线了。`
+          : `已有 ${done} 人填好，还差 ${trip.expectedCount - done} 人。`;
     }
 
     saveTrip(trip);

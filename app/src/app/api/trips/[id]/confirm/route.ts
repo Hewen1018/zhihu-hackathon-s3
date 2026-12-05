@@ -68,8 +68,8 @@ export async function POST(
     workingTrip.foxMood = "present";
     workingTrip.foxMessage =
       deferredCount > 0
-        ? `已先确认「${plan.title}」的全部游玩与碰头安排，未核实的 ${deferredCount} 顿餐点已标为「待定餐厅」，出发前再一起定具体店名就好。`
-        : `好嘞，大家一起拍板「${plan.title}」！出门后如果下雨、走累了或想改轻松一点，随时叫我。`;
+        ? `路线定了，还有 ${deferredCount} 顿饭的餐厅待定。`
+        : `那就按「${plan.title}」走。`;
     saveTrip(workingTrip);
 
     return NextResponse.json({
