@@ -4,6 +4,17 @@ import { toPublicTripView } from "@/lib/privacy";
 import { attachMemberSessionCookie } from "@/lib/session";
 import { createCustomTrip, seedHangzhouDemoTrip } from "@/lib/store";
 
+const LodgingInputSchema = z
+  .object({
+    status: z.enum(["unset", "booked", "unbooked"]).optional(),
+    hotelId: z.string().nullable().optional(),
+    hotelName: z.string().max(48).optional(),
+    zoneId: z.string().nullable().optional(),
+    nights: z.number().int().min(1).max(7).optional(),
+  })
+  .optional()
+  .nullable();
+
 const CreateTripSchema = z.discriminatedUnion("preset", [
   z.object({
     preset: z.literal("hz-demo"),
@@ -18,6 +29,7 @@ const CreateTripSchema = z.discriminatedUnion("preset", [
     startDate: z.string().min(8),
     organizerName: z.string().trim().min(1, "请填写你的称呼").max(20).optional().default("小A"),
     passcode: z.string().trim().max(24).optional().nullable().default(null),
+    lodging: LodgingInputSchema,
   }),
 ]);
 
@@ -49,6 +61,7 @@ export async function POST(req: Request) {
       startDate: parsed.data.startDate,
       organizerName: parsed.data.organizerName,
       passcode: parsed.data.passcode,
+      lodging: parsed.data.lodging ?? undefined,
     });
 
     const res = NextResponse.json({

@@ -8,6 +8,17 @@ export type FoxMood =
   | "care";
 
 export type TripMode = "multiplayer" | "demo";
+export type TripLodgingStatus = "unset" | "booked" | "unbooked";
+export type TransitMode = "walk" | "metro" | "taxi";
+
+export interface TripLodging {
+  status: TripLodgingStatus;
+  hotelId?: string | null;
+  hotelName?: string;
+  zoneId?: string | null;
+  nights?: number;
+  preferredTransitBySpot?: Record<string, TransitMode>;
+}
 
 export type MorningPreference = "early" | "late" | "flexible" | "skipped";
 export type MeetupPreference = "together" | "regroup" | "discuss" | "skipped";
@@ -27,6 +38,8 @@ export interface MemberPrivateInput {
   budgetMax: number | null;
   budgetIncludesLodging: boolean | null;
   budgetIncludesTransport?: boolean | null;
+  /** 仅本人可见：未订酒店时每晚可接受的房间参考上限（元/晚） */
+  lodgingBudgetPerNight?: number | null;
   maxContinuousWalkMinutes: number | null;
   avoidTags: string[];
   /** 必须避开（过敏 / 绝对不吃，触犯一票否决） */
@@ -212,6 +225,7 @@ export interface Trip {
   startDate: string;
   timezone: string;
   expectedCount: number;
+  lodging?: TripLodging;
   members: MemberRecord[];
   revision: number;
   finishedAt?: string;
@@ -265,6 +279,9 @@ export interface PublicTripView {
   startDate: string;
   timezone: string;
   expectedCount: number;
+  lodging?: TripLodging;
+  /** 服务端静默计算的贴合预算参考酒店 ID 列表，不包含任何成员的私密预算数字 */
+  hotelBudgetFitIds?: string[] | null;
   joinedCount: number;
   remainingSlots: number;
   actorMemberId: string;

@@ -1,3 +1,8 @@
+import {
+  computeQuietBudgetFitHotelIds,
+  isHangzhouCity,
+  sanitizeTripLodging,
+} from "./hangzhouLodging";
 import type {
   InvitePreviewView,
   MemberPublic,
@@ -80,6 +85,15 @@ function buildPrivateReceiptsForActor(
     receipts.push("已尽量为你保留特色口碑馆子作为重点餐点。");
   }
 
+  if (
+    typeof input.lodgingBudgetPerNight === "number" &&
+    input.lodgingBudgetPerNight > 0
+  ) {
+    receipts.push(
+      `已记住你填写的每晚住宿参考上限 ¥${input.lodgingBudgetPerNight}，未订酒店时会在推荐列表中优先排前更贴合的顺路选项（不会公开你的具体数字）。`
+    );
+  }
+
   if (input.wish.trim()) {
     const shortWish =
       input.wish.trim().length > 18
@@ -123,6 +137,15 @@ export function toPublicTripView(
   const joinedCount = members.length;
   const remainingSlots = Math.max(0, trip.expectedCount - joinedCount);
 
+  const lodgingBudgets = trip.members
+    .map((m) => m.privateInput?.lodgingBudgetPerNight)
+    .filter((v): v is number => typeof v === "number" && v > 0);
+  const strictestLodgingPerNight =
+    lodgingBudgets.length > 0 ? Math.min(...lodgingBudgets) : null;
+  const hotelBudgetFitIds = isHangzhouCity(trip.city)
+    ? computeQuietBudgetFitHotelIds(strictestLodgingPerNight)
+    : null;
+
   return {
     id: trip.id,
     mode,
@@ -139,6 +162,8 @@ export function toPublicTripView(
     startDate: trip.startDate,
     timezone: trip.timezone,
     expectedCount: trip.expectedCount,
+    lodging: sanitizeTripLodging(trip.lodging, trip.days),
+    hotelBudgetFitIds,
     joinedCount,
     remainingSlots,
     actorMemberId,

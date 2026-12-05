@@ -9,6 +9,7 @@ const PrivateInputSchema = z.object({
   budgetMax: z.number().int().positive().nullable(),
   budgetIncludesLodging: z.boolean().nullable(),
   budgetIncludesTransport: z.boolean().nullable().optional().default(null),
+  lodgingBudgetPerNight: z.number().int().positive().nullable().optional().default(null),
   maxContinuousWalkMinutes: z.number().int().positive().nullable(),
   avoidTags: z.array(z.string()).default([]),
   hardDietaryLimits: z.array(z.string()).default([]),
