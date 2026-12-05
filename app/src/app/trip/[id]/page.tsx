@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TripWrapUp } from "@/components/TripWrapUp";
+import { foxVoice } from "@/lib/foxVoice";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -48,6 +50,7 @@ export default function TripWorkspacePage() {
   const params = useParams<{ id: string }>();
   const tripId = params.id;
   const {
+    voiceEnabled, toggleVoice,
     mood: currentFoxMood,
     stageMode: currentStageMode,
     anchorEl: currentAnchorEl,
@@ -282,9 +285,15 @@ export default function TripWorkspacePage() {
         setTrip(data.trip);
         syncFormFromTrip(data.trip);
 
+        const current = data.trip;
+        const progressLine = current.finishedAt ? "旅行结束了。可以记下这趟去过的地方了。"
+          : current.activeProposal ? "有个新走法在商量。看看你更想怎么走？"
+          : current.status === "in_trip" ? "行程已经定好了。要不要看看下一站？"
+          : current.status === "options_ready" ? "路线已经排好了。你想先看哪一版？"
+          : `现在有 ${current.submittedCount} 个人填好了，一共 ${current.expectedCount} 位。`;
         if (speakGreeting) {
-          say(data.trip.foxMessage, data.trip.foxMood, {
-            speak: false,
+          say(progressLine, data.trip.foxMood, {
+            speak: true,
             targetRect: headerRef.current?.getBoundingClientRect() ?? null,
           });
         } else if (!hasDroppedInRef.current) {
@@ -293,8 +302,8 @@ export default function TripWorkspacePage() {
             mode: "rope_drop",
             el: headerRef.current,
             mood: "welcome",
-            text: data.trip.foxMessage,
-            speak: false,
+            text: progressLine,
+            speak: true,
             afterDropMode: "top_perch",
             afterDropEl: headerRef.current,
           });
@@ -320,6 +329,27 @@ export default function TripWorkspacePage() {
   useEffect(() => {
     void fetchTrip(demoActorId, false);
   }, [demoActorId, fetchTrip]);
+
+  // Other members may finish the trip while this page stays open.
+  const waitingForWrap = trip?.status === "in_trip" && !trip.finishedAt;
+  useEffect(() => {
+    if (!waitingForWrap) return;
+    const ctrl = new AbortController();
+    async function check() {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(`/api/trips/${tripId}`, {
+          headers: { "x-member-id": demoActorId }, cache: "no-store", signal: ctrl.signal,
+        });
+        if (!res.ok) return;
+        const { trip: latest } = await res.json();
+        if (!ctrl.signal.aborted && latest?.finishedAt) setTrip(latest);
+      } catch { /* The next check retries automatically. */ }
+    }
+    const timer = window.setInterval(check, 10000);
+    window.addEventListener("focus", check);
+    return () => { ctrl.abort(); window.clearInterval(timer); window.removeEventListener("focus", check); };
+  }, [waitingForWrap, tripId, demoActorId]);
 
   async function handleJoinSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -696,8 +726,8 @@ export default function TripWorkspacePage() {
           mode: "top_perch",
           el: firstPlanCardRef.current ?? plansTabRef.current ?? headerRef.current,
           mood: "present",
-          text: data.trip!.foxMessage,
-          speak: false,
+          text: "路线排好了。你们先看看，哪一段最想留？",
+          speak: true,
         });
       }, 120);
     } catch (err) {
@@ -833,7 +863,7 @@ export default function TripWorkspacePage() {
       setConfirmBlockedChecks(null);
       setTrip(data.trip);
       setActiveTab("intrip");
-      say(data.trip.foxMessage, "present", { speak: false });
+      say("行，就这么走。到时候想换一站，再一起商量。", "present", { speak: true });
       showNotice("已拍板方案，进入旅途随行阶段。");
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "确认失败");
@@ -904,9 +934,9 @@ export default function TripWorkspacePage() {
       setTrip(data.trip);
       setProposalNote("");
       say(
-        data.trip.foxMessage,
+        "接下来想一起歇会儿，还是各自逛一段再碰头？",
         "care",
-        { speak: false }
+        { speak: true }
       );
       showNotice("已发起全队商量，所有成员都可查看两套备选并表态。");
     } catch (err) {
@@ -1000,6 +1030,7 @@ export default function TripWorkspacePage() {
 
   const activePlan =
     trip?.plans.find((p) => p.id === trip.activePlanId) ?? trip?.plans[0];
+  if (trip?.finishedAt) return <main className="mx-auto max-w-xl px-4 py-24"><TripWrapUp key={trip.id + trip.actorMemberId} trip={trip} onUpdate={setTrip} /></main>;
   const me = trip?.members.find((m) => m.id === trip.actorMemberId) ?? null;
 
   return (
@@ -1162,12 +1193,16 @@ export default function TripWorkspacePage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => void fetchTrip(undefined, false)}
+                    onClick={() => { if (voiceEnabled) foxVoice.preparePlayback(); void fetchTrip(undefined, true); }}
                     title="同步其他朋友最新进度"
                     className="inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FAF8F4] px-2 py-1 text-[11px] text-[#5C6662] hover:bg-[#EFEAE0] cursor-pointer"
                   >
                     <RefreshCw className="h-3 w-3" />
                     同步
+                  </button>
+                  <button type="button" aria-pressed={voiceEnabled} onClick={toggleVoice}
+                    className="rounded-full border px-3 py-1 text-xs text-[#286a59]">
+                    {voiceEnabled ? "语音已开" : "开启语音"}
                   </button>
                 </div>
               )}
@@ -1366,6 +1401,7 @@ export default function TripWorkspacePage() {
               </div>
             )}
 
+            {trip.status === "in_trip" && <TripWrapUp key={trip.id + trip.actorMemberId} trip={trip} onUpdate={setTrip} />}
             {/* 三阶段主 Tab */}
             <nav className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#EFEAE0] p-1">
               {[

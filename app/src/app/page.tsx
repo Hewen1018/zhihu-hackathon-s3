@@ -16,6 +16,7 @@ export default function Cover() {
           onClick={() => say("你好，我是知伴。这次打算去哪儿？", "welcome", { speak: false })}>
           开始计划
         </Link>
+        <Link href="/history" className="ml-4 text-[#286a59] underline underline-offset-4">我的旅行足迹</Link>
       </section>
     </main>
   );

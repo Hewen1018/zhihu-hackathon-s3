@@ -103,6 +103,6 @@ export function attachMemberSessionCookie(
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 14, // 14 天内重新打开链接自动回到自己的页面
+    maxAge: 60 * 60 * 24 * 365, // 同一浏览器可回看自己的旅行
   });
 }

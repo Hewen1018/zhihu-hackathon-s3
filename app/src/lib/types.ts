@@ -46,6 +46,7 @@ export interface MemberRecord {
   role: "organizer" | "member";
   /** 服务端私密会话令牌，严禁出现在任何公开视图里 */
   sessionToken?: string;
+  visitedStopKeys?: string[];
   joinedAt?: string;
   submitted: boolean;
   submittedAt: string | null;
@@ -213,6 +214,7 @@ export interface Trip {
   expectedCount: number;
   members: MemberRecord[];
   revision: number;
+  finishedAt?: string;
   status: "collecting" | "negotiating" | "options_ready" | "in_trip";
   currentTripDay: number;
   activePlanId: string | null;
@@ -274,6 +276,8 @@ export interface PublicTripView {
   myPrivateReceipts: string[];
   revision: number;
   status: Trip["status"];
+  finishedAt?: string;
+  myVisitedStopKeys?: string[];
   currentTripDay: number;
   activePlanId: string | null;
   planIsDraft: boolean;

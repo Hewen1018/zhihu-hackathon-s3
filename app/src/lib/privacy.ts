@@ -151,6 +151,8 @@ export function toPublicTripView(
     myPrivateReceipts: buildPrivateReceiptsForActor(trip, actor.privateInput),
     revision: trip.revision,
     status: trip.status,
+    finishedAt: trip.finishedAt,
+    myVisitedStopKeys: actor.visitedStopKeys,
     currentTripDay: trip.currentTripDay,
     activePlanId: trip.activePlanId,
     planIsDraft: Boolean(trip.planIsDraft),

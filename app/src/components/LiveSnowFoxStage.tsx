@@ -19,9 +19,9 @@ const FOX_BOX_SIZE = 172;
 const BUTTON_FOX_SIZE = 92;
 
 const POKE_LINES = [
-  "嗨！我一直在这儿陪着你们，有什么拿不准的直接喊我。",
-  "大家的心里话我都锁在树洞里，放心填就好。",
-  "不用急着迁就谁，咱们多磨两轮方案也没关系。",
+  "我在。想商量哪一段？",
+  "想换个走法吗？",
+  "哪一站最想留？可以先从那儿排。",
 ];
 
 interface RectSnapshot {
@@ -71,6 +71,7 @@ export function LiveSnowFoxStage() {
     targetPoint,
     say,
     toggleVoice,
+    canReplay,
     replayVoice,
   } = useFoxCompanion();
 
@@ -346,7 +347,7 @@ export function LiveSnowFoxStage() {
 
   function handlePokeFox() {
     if (moodRef.current === "guard") {
-      say("不行不行！你不在这次小队名单里，我把金锁抱紧绝不放人！", "guard", {
+      say("这段内容只有小队成员能看。", "guard", {
         speak: true,
         holdMs: null,
         stageMode: "floating",
@@ -354,7 +355,7 @@ export function LiveSnowFoxStage() {
       return;
     }
     if (moodRef.current === "privacy") {
-      say("别担心，我双手还稳稳捂着呢，等你填完再放下！", "privacy", {
+      say("慢慢填，只有你能看到自己的回答。", "privacy", {
         speak: true,
         holdMs: null,
         stageMode: shownModeRef.current,
@@ -638,6 +639,8 @@ export function LiveSnowFoxStage() {
             <button
               type="button"
               onClick={replayVoice}
+              disabled={!canReplay}
+              hidden={!canReplay}
               title="朗读当前台词"
               className="rounded-full p-1 text-[#6D5C4B] hover:bg-[#EFE6D6] hover:text-[#3A2E25] cursor-pointer transition"
             >

@@ -18,6 +18,13 @@ class FoxVoiceController {
   private currentUrl: string | null = null;
   private seq = 0;
 
+  preparePlayback() {
+    try {
+      this.audioCtx ??= new AudioContext();
+      if (this.audioCtx.state === "suspended") void this.audioCtx.resume().catch(() => {});
+    } catch { /* Native audio playback is available without an analyser. */ }
+  }
+
   stop() {
     this.seq += 1;
     if (this.rafId !== null) {
@@ -62,7 +69,7 @@ class FoxVoiceController {
       if (res.ok && contentType.includes("audio/")) {
         const blob = await res.blob();
         if (mySeq !== this.seq) return;
-        await this.playAudioBlob(blob, mySeq, cb);
+        if (!await this.playAudioBlob(blob, mySeq, cb)) { cb.onAutoplayBlocked?.(); cb.onEnd?.(); }
         return;
       }
 
@@ -71,11 +78,12 @@ class FoxVoiceController {
         message?: string;
         error?: string;
       };
+      if (mySeq === this.seq) cb.onAutoplayBlocked?.();
       if (info.configured === false) {
         cb.onUnconfigured?.(info.message || "尚未配置语音服务");
       }
     } catch {
-      // 网络异常或未配语音时静默结束，绝不制造假口型闪烁
+      if (mySeq === this.seq) cb.onAutoplayBlocked?.();
     }
 
     if (mySeq !== this.seq) return;
@@ -131,14 +139,16 @@ class FoxVoiceController {
           this.audioCtx = new Ctx();
         }
         if (this.audioCtx.state === "suspended") {
-          await this.audioCtx.resume().catch(() => {});
+          void this.audioCtx.resume().catch(() => {});
         }
-        const source = this.audioCtx.createMediaElementSource(audio);
-        analyser = this.audioCtx.createAnalyser();
-        analyser.fftSize = 64;
-        source.connect(analyser);
-        analyser.connect(this.audioCtx.destination);
-        dataArray = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+        if (this.audioCtx.state === "running") {
+          const source = this.audioCtx.createMediaElementSource(audio);
+          analyser = this.audioCtx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          analyser.connect(this.audioCtx.destination);
+          dataArray = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+        }
       }
     } catch {
       analyser = null;

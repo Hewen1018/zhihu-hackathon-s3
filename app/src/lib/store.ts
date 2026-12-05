@@ -9,28 +9,31 @@ const TRIPS_FILE = path.join(DATA_DIR, "trips.json");
 
 // 单进程权威内存表：保证同一 Node 进程内最后 1 个名额并发加入的 100% 原子性，
 // 同时支持只读磁盘托管环境平滑降级，不因写入失败而 500
-let memoryTrips: Record<string, Trip> | null = null;
-let diskWritable = true;
+// Route handlers and server-rendered history can load separate module instances.
+const runtime = globalThis as typeof globalThis & {
+  syncTripStore?: { memoryTrips: Record<string, Trip> | null; diskWritable: boolean };
+};
+const state = runtime.syncTripStore ??= { memoryTrips: null, diskWritable: true };
 
 export function getStorageMode(): "disk" | "memory-fallback" {
-  return diskWritable ? "disk" : "memory-fallback";
+  return state.diskWritable ? "disk" : "memory-fallback";
 }
 
 function hydrateMemoryTrips(): Record<string, Trip> {
-  if (memoryTrips !== null) {
-    return memoryTrips;
+  if (state.memoryTrips !== null) {
+    return state.memoryTrips;
   }
   try {
     if (fs.existsSync(TRIPS_FILE)) {
       const raw = fs.readFileSync(TRIPS_FILE, "utf8");
-      memoryTrips = JSON.parse(raw) as Record<string, Trip>;
-      return memoryTrips;
+      state.memoryTrips = JSON.parse(raw) as Record<string, Trip>;
+      return state.memoryTrips;
     }
   } catch {
     // 读取失败时以空表兜底
   }
-  memoryTrips = {};
-  return memoryTrips;
+  state.memoryTrips = {};
+  return state.memoryTrips;
 }
 
 export function readAllTrips(): Record<string, Trip> {
@@ -38,8 +41,8 @@ export function readAllTrips(): Record<string, Trip> {
 }
 
 export function writeAllTrips(trips: Record<string, Trip>) {
-  memoryTrips = trips;
-  if (!diskWritable) return;
+  state.memoryTrips = trips;
+  if (!state.diskWritable) return;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -52,14 +55,14 @@ export function writeAllTrips(trips: Record<string, Trip>) {
     try {
       fs.writeFileSync(TRIPS_FILE, JSON.stringify(trips, null, 2), "utf8");
     } catch {
-      diskWritable = false;
+      state.diskWritable = false;
     }
   }
 }
 
 export function getTripById(id: string): Trip | null {
   const trips = readAllTrips();
-  if (trips[id]) return trips[id];
+  if (trips[id]) return structuredClone(trips[id]);
   // 兼容旧版直接访问 /trip/hz-demo
   if (id === "hz-demo") {
     return seedHangzhouDemoTrip(true, false);
@@ -69,7 +72,8 @@ export function getTripById(id: string): Trip | null {
 
 export function saveTrip(trip: Trip): Trip {
   const trips = readAllTrips();
-  trips[trip.id] = trip;
+  if (trips[trip.id]?.finishedAt) throw new Error("这趟旅行已经结束。");
+  trips[trip.id] = structuredClone(trip);
   writeAllTrips(trips);
   return trip;
 }
@@ -191,6 +195,8 @@ export function joinTripMember(params: {
     }
   }
 
+  if (trip.finishedAt) return { ok: false, code: "FULL", status: 409, error: "这趟旅行已经结束。" };
+
   // 2) 校验邀请令牌（如小队设了 inviteToken 且传入了错误令牌则拦截）
   if (
     trip.mode === "multiplayer" &&
@@ -298,6 +304,7 @@ export function removeTripMember(params: {
     return { ok: false, status: 404, error: "未找到该行程" };
   }
 
+  if (trip.finishedAt) return { ok: false, status: 409, error: "这趟旅行已经结束。" };
   const organizer = trip.members.find((m) => m.id === params.organizerId);
   if (!organizer || organizer.role !== "organizer") {
     return { ok: false, status: 403, error: "只有发起人可以移除误加的成员。" };

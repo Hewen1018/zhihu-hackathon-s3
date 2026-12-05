@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FoxCompanionProvider } from "@/components/FoxCompanionProvider";
 import { LiveSnowFoxStage } from "@/components/LiveSnowFoxStage";
+import { TravelNav } from "@/components/TravelNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,7 +19,8 @@ export default function RootLayout({
     <html lang="zh-CN">
       <body className="min-h-screen bg-[#FAF8F4] text-[#242B28] antialiased selection:bg-[#2E7D6F]/15">
         <FoxCompanionProvider>
-          {children}
+          <div className="pb-20">{children}</div>
+          <TravelNav />
           <LiveSnowFoxStage />
         </FoxCompanionProvider>
       </body>

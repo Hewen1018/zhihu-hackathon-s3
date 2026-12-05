@@ -68,6 +68,7 @@ interface FoxCompanionContextValue {
     holdMs?: number | null
   ) => void;
   toggleVoice: () => void;
+  canReplay: boolean;
   replayVoice: () => void;
 }
 
@@ -128,8 +129,9 @@ export function FoxCompanionProvider({
   const [buttonHovered, setButtonHovered] = useState<boolean>(false);
   const [actionSeq, setActionSeq] = useState<number>(1);
   const [text, setText] = useState<string>(
-    "嗨，我是知伴小雪狐。我会安静陪在旁边，有需要时帮大家把话说开。"
+    "你好，我是知伴。这次打算去哪儿？"
   );
+  const [spokenLine, setSpokenLine] = useState<string | null>("你好，我是知伴。这次打算去哪儿？");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [mouthOpen, setMouthOpen] = useState(0);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
@@ -183,6 +185,11 @@ export function FoxCompanionProvider({
   );
 
   useEffect(() => {
+    try {
+      const enabled = localStorage.getItem("synctrip.voice") === "on";
+      voiceEnabledRef.current = enabled;
+      setVoiceEnabled(enabled);
+    } catch {}
     fetch("/api/tts")
       .then((r) => r.json())
       .then((d: { configured?: boolean }) => {
@@ -232,7 +239,7 @@ export function FoxCompanionProvider({
         setMoodState(nextMood);
       }
 
-      if (opts.text) setText(opts.text);
+      if (opts.text) { setText(opts.text); setSpokenLine(opts.speak ? opts.text : null); }
 
       if (opts.mode === "floating" && opts.el && typeof window !== "undefined") {
         const pt = computeAnchorFromRect(opts.el.getBoundingClientRect());
@@ -279,6 +286,7 @@ export function FoxCompanionProvider({
       }
       applyMoodWithChoreography(m, opts.holdMs);
       setText(nextText);
+      setSpokenLine(opts.speak ? nextText : null);
 
       if (nextStage === "floating" && opts.targetRect && typeof window !== "undefined") {
         const pt = computeAnchorFromRect(opts.targetRect);
@@ -311,7 +319,7 @@ export function FoxCompanionProvider({
       if (nextMood) {
         applyMoodWithChoreography(nextMood, holdMs);
       }
-      if (nextText) setText(nextText);
+      if (nextText) { setText(nextText); setSpokenLine(speak ? nextText : null); }
       if (el && typeof window !== "undefined") {
         const pt = computeAnchorFromRect(el.getBoundingClientRect());
         seqRef.current += 1;
@@ -325,25 +333,29 @@ export function FoxCompanionProvider({
   );
 
   const toggleVoice = useCallback(() => {
-    setVoiceEnabled((prev) => {
-      const next = !prev;
-      if (!next) {
-        foxVoice.stop();
-        setIsSpeaking(false);
-        setMouthOpen(0);
-      } else {
-        setAutoplayBlocked(false);
-      }
-      return next;
-    });
-  }, []);
+    const next = !voiceEnabledRef.current;
+    if (next) foxVoice.preparePlayback();
+    voiceEnabledRef.current = next;
+    setVoiceEnabled(next);
+    try { localStorage.setItem("synctrip.voice", next ? "on" : "off"); } catch {}
+    setAutoplayBlocked(false);
+    if (next) {
+      triggerSpeak(spokenLine ?? "我在。现在可以听到了。", mood);
+    } else {
+      foxVoice.stop();
+      setIsSpeaking(false);
+      setMouthOpen(0);
+    }
+  }, [spokenLine, mood, triggerSpeak]);
 
   const replayVoice = useCallback(() => {
+    foxVoice.preparePlayback();
     setAutoplayBlocked(false);
+    try { localStorage.setItem("synctrip.voice", "on"); } catch {}
     setVoiceEnabled(true);
     voiceEnabledRef.current = true;
-    triggerSpeak(text, mood);
-  }, [text, mood, triggerSpeak]);
+    if (spokenLine) triggerSpeak(spokenLine, mood);
+  }, [spokenLine, mood, triggerSpeak]);
 
   useEffect(() => {
     return () => {
@@ -373,6 +385,7 @@ export function FoxCompanionProvider({
         say,
         moveToElement,
         toggleVoice,
+        canReplay: !!spokenLine,
         replayVoice,
       }}
     >

@@ -37,8 +37,8 @@ export default function HomePage() {
         mode: "top_perch",
         el: heroRef.current,
         mood: "idle",
-        text: "先定个地方吧。朋友们可以稍后加入。",
-        speak: false,
+        text: "这次想去哪儿？先选个地方，朋友们可以稍后加入。",
+        speak: true,
       });
     }, 180);
     return () => window.clearTimeout(timer);

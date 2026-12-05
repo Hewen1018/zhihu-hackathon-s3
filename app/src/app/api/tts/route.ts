@@ -163,7 +163,7 @@ export async function POST(req: Request) {
 
     const hash = crypto
       .createHash("sha256")
-      .update(`${status.provider === "siliconflow" ? "sf-flow-v2" : status.provider}:${status.model}:${voiceKey}:${mood}:${speed}:${text}`)
+      .update(`${status.provider === "siliconflow" ? "sf-dialogue-v3" : status.provider}:${status.model}:${voiceKey}:${mood}:${speed}:${text}`)
       .digest("hex")
       .slice(0, 24);
     const cachedPath = path.join(
@@ -202,15 +202,6 @@ export async function POST(req: Request) {
       if (!response.ok) throw new Error(`情感语音服务返回 ${response.status}`);
       audioBuffer = Buffer.from(await response.arrayBuffer());
     } else if (status.provider === "siliconflow") {
-      const delivery: Record<FoxMood, string> = {
-        idle: "自然交谈，语速轻快，只有关键词稍加重音。",
-        welcome: "像刚见到朋友，开头轻快一点，后半句自然落下来。",
-        privacy: "像私下商量事情，声音放轻，保持日常说话速度。",
-        guard: "平静地说明安排，重要信息清楚，语气不生硬。",
-        thinking: "像边看路线边跟朋友商量，选项之间轻轻转折。",
-        present: "自然地介绍走法，选项有轻重，集合时间读清楚。",
-        care: "轻声接话，第一小句稍缓，提出办法时恢复正常语速。",
-      };
       const sfRes = await fetch("https://api.siliconflow.cn/v1/audio/speech", {
         method: "POST",
         headers: {
@@ -219,10 +210,10 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify({
           model: status.model,
-          input: `${delivery[mood]}短停连读，句尾自然收住。<|endofprompt|>${text}`,
+          input: text,
           voice: voiceKey,
           response_format: "mp3",
-          speed: mood === "welcome" ? 1.06 : 1.03,
+          speed: mood === "care" ? 1.0 : mood === "welcome" ? 1.06 : 1.03,
         }),
         signal: AbortSignal.timeout(12000),
       });
