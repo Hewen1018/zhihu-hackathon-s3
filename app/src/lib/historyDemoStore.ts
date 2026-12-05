@@ -3,10 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import type { NextResponse } from "next/server";
 import {
+  ALL_DEMO_SPOTS,
+  DEFAULT_LIT_DEMO_IDS,
+  DEFAULT_LIT_GUANGZHOU_IDS,
   DEFAULT_LIT_NANJING_IDS,
+  GUANGZHOU_DEMO_META,
   NANJING_DEMO_META,
-  NANJING_DEMO_SPOTS,
-  VALID_NANJING_SPOT_IDS,
+  VALID_DEMO_SPOT_IDS,
+  type DemoCityId,
 } from "./historyDemo";
 import { albumDir, listPhotos } from "./travelPhotos";
 
@@ -15,7 +19,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DATA_DIR = path.join(process.cwd(), ".data");
 const STATE_FILE = path.join(DATA_DIR, "history-demo-state.json");
 
-type StoredStateMap = Record<string, { litSpotIds: string[]; updatedAt: string }>;
+type StoredStateMap = Record<
+  string,
+  { litSpotIds: string[]; hasGuangzhouInit?: boolean; updatedAt: string }
+>;
 
 function readCookieValue(cookieHeader: string | null, name: string): string | null {
   if (!cookieHeader) return null;
@@ -75,35 +82,63 @@ function writeAllDemoStates(states: StoredStateMap): boolean {
 export function sanitizeSpotIds(ids: string[]): string[] {
   const seen = new Set<string>();
   for (const id of ids) {
-    if (VALID_NANJING_SPOT_IDS.has(id)) seen.add(id);
+    if (VALID_DEMO_SPOT_IDS.has(id)) seen.add(id);
   }
   return [...seen];
 }
 
 export function getDemoLitSpotIds(sessionId: string | null): string[] {
-  if (!sessionId) return [...DEFAULT_LIT_NANJING_IDS];
-  const entry = readAllDemoStates()[sessionId];
+  if (!sessionId) return [...DEFAULT_LIT_DEMO_IDS];
+  const all = readAllDemoStates();
+  const entry = all[sessionId];
   if (!entry || !Array.isArray(entry.litSpotIds)) {
-    return [...DEFAULT_LIT_NANJING_IDS];
+    return [...DEFAULT_LIT_DEMO_IDS];
   }
-  return sanitizeSpotIds(entry.litSpotIds);
+  const clean = sanitizeSpotIds(entry.litSpotIds);
+  // 兼容旧会话：首次升级新增广州示例时，补上广州默认点亮地点，不影响已有南京记录
+  if (!entry.hasGuangzhouInit && !clean.some((id) => id.startsWith("gz-"))) {
+    return sanitizeSpotIds([...clean, ...DEFAULT_LIT_GUANGZHOU_IDS]);
+  }
+  return clean;
 }
 
 export function saveDemoLitSpotIds(sessionId: string, ids: string[]): string[] {
   const clean = sanitizeSpotIds(ids);
   const all = readAllDemoStates();
-  all[sessionId] = { litSpotIds: clean, updatedAt: new Date().toISOString() };
+  all[sessionId] = {
+    litSpotIds: clean,
+    hasGuangzhouInit: true,
+    updatedAt: new Date().toISOString(),
+  };
   writeAllDemoStates(all);
   return clean;
 }
 
+export function resetDemoCityLitIds(
+  sessionId: string,
+  city?: DemoCityId
+): string[] {
+  if (!city) {
+    return saveDemoLitSpotIds(sessionId, DEFAULT_LIT_DEMO_IDS);
+  }
+  const current = getDemoLitSpotIds(sessionId);
+  const prefix = city === "guangzhou" ? "gz-" : "nj-";
+  const kept = current.filter((id) => !id.startsWith(prefix));
+  const defaults =
+    city === "guangzhou" ? DEFAULT_LIT_GUANGZHOU_IDS : DEFAULT_LIT_NANJING_IDS;
+  return saveDemoLitSpotIds(sessionId, [...kept, ...defaults]);
+}
+
 export function getDemoAlbumDir(sessionId: string, spotId: string): string {
-  return albumDir(NANJING_DEMO_META.id, sessionId, spotId);
+  const metaId = spotId.startsWith("gz-")
+    ? GUANGZHOU_DEMO_META.id
+    : NANJING_DEMO_META.id;
+  return albumDir(metaId, sessionId, spotId);
 }
 
 export function listDemoPhotosBySpot(sessionId: string | null): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const spot of NANJING_DEMO_SPOTS) {
+  for (const spot of ALL_DEMO_SPOTS) {
     out[spot.id] = sessionId ? listPhotos(getDemoAlbumDir(sessionId, spot.id)) : [];
   }
   return out;

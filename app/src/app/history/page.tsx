@@ -58,6 +58,10 @@ export default async function History() {
             })
           ) ?? [])
         : [];
+      const revAt =
+        trip.revisionHistory[trip.revisionHistory.length - 1]?.createdAt;
+      const sortKey =
+        revAt || trip.members[0]?.joinedAt || trip.startDate || "";
       return [
         {
           id: trip.id,
@@ -65,10 +69,18 @@ export default async function History() {
           date: trip.startDate,
           ended: !!trip.finishedAt,
           stops,
+          sortKey,
         },
       ];
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
+    .map((item) => ({
+      id: item.id,
+      city: item.city,
+      date: item.date,
+      ended: item.ended,
+      stops: item.stops,
+    }));
 
   const demoSessionId = getDemoSessionId(req);
   const initialDemoLitIds = getDemoLitSpotIds(demoSessionId);

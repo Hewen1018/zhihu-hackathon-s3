@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BedDouble,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -18,7 +19,9 @@ import {
   ExternalLink,
   History,
   KeyRound,
+  List,
   Lock,
+  Map as MapIcon,
   MapPin,
   MessageCircleQuestion,
   RefreshCw,
@@ -36,12 +39,10 @@ import {
   TravelLoadingBanner,
   type TravelLoadingVariant,
 } from "@/components/TravelLoadingBanner";
+import { HotelSearchPicker } from "@/components/HotelSearchPicker";
+import { InteractivePlanMap } from "@/components/InteractivePlanMap";
 import { TripHotelPanel } from "@/components/TripHotelPanel";
-import {
-  HANGZHOU_HOTELS,
-  HANGZHOU_STAY_ZONES,
-  isHangzhouCity,
-} from "@/lib/hangzhouLodging";
+import { isHangzhouCity } from "@/lib/hangzhouLodging";
 import type {
   DetourPreference,
   InvitePreviewView,
@@ -124,7 +125,7 @@ export default function TripWorkspacePage() {
   const [budgetScopeTouched, setBudgetScopeTouched] = useState<boolean>(false);
   const [lodgingBudgetPerNight, setLodgingBudgetPerNight] =
     useState<string>("");
-  const [surveyCustomHotel, setSurveyCustomHotel] = useState<string>("");
+  const [checkinBusyKey, setCheckinBusyKey] = useState<string | null>(null);
   const [maxWalk, setMaxWalk] = useState<string>("");
   const [avoidClimb, setAvoidClimb] = useState<boolean>(false);
   const [hardDietary, setHardDietary] = useState<string>("");
@@ -155,11 +156,17 @@ export default function TripWorkspacePage() {
     message: string;
   } | null>(null);
 
-  // 旅途中公开商量提议状态（默认具名公开；也可选知伴温和转达，两者均对全队公开双备选方案）
+  // 旅途中公开商量提议状态（默认开启知伴温和转达不点名，也可切为具名；均对全队公开双备选方案）
+  const [replanScenario, setReplanScenario] = useState<string>("下午想少走一点");
   const [proposalNote, setProposalNote] = useState<string>("");
   const [proposalGentleRelay, setProposalGentleRelay] =
-    useState<boolean>(false);
+    useState<boolean>(true);
+  const [copiedRelay, setCopiedRelay] = useState<boolean>(false);
+  const urlDeepLinkDoneRef = useRef<boolean>(false);
   const [showHistory, setShowHistory] = useState<boolean>(false);
+  const [showIntripScheduleText, setShowIntripScheduleText] =
+    useState<boolean>(false);
+  const [votingPlanId, setVotingPlanId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -167,6 +174,32 @@ export default function TripWorkspacePage() {
       setInviteTokenFromUrl(sp.get("invite"));
     }
   }, []);
+
+  // 支持从 /map 等入口携带 ?tab=intrip&focus=replan 直达途中温和商量区
+  useEffect(() => {
+    if (!trip || urlDeepLinkDoneRef.current || typeof window === "undefined") {
+      return;
+    }
+    const sp = new URLSearchParams(window.location.search);
+    const tabParam = sp.get("tab");
+    const focusParam = sp.get("focus");
+    if (tabParam === "intrip" && trip.activePlanId) {
+      setActiveTab("intrip");
+      urlDeepLinkDoneRef.current = true;
+      if (focusParam === "replan") {
+        window.setTimeout(() => {
+          document
+            .getElementById("replan-panel")
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 120);
+      }
+    } else if (tabParam === "plans" && trip.plans.length > 0) {
+      setActiveTab("plans");
+      urlDeepLinkDoneRef.current = true;
+    } else {
+      urlDeepLinkDoneRef.current = true;
+    }
+  }, [trip]);
 
   const showNotice = useCallback((msg: string) => {
     setToast(msg);
@@ -190,7 +223,6 @@ export default function TripWorkspacePage() {
   );
 
   const syncFormFromTrip = useCallback((view: PublicTripView) => {
-    setSurveyCustomHotel(view.lodging?.hotelName ?? "");
     const p = view.myPrivateInput;
     if (!p) {
       setBudgetMax("");
@@ -645,6 +677,54 @@ export default function TripWorkspacePage() {
     }
   }
 
+  async function handleToggleStopCheckin(stopKey: string) {
+    if (!trip) return;
+    const prevKeys = trip.myVisitedStopKeys ?? [];
+    const nextKeys = prevKeys.includes(stopKey)
+      ? prevKeys.filter((k) => k !== stopKey)
+      : [...prevKeys, stopKey];
+    setTrip((prev) => (prev ? { ...prev, myVisitedStopKeys: nextKeys } : prev));
+    setCheckinBusyKey(stopKey);
+    try {
+      const res = await fetch(`/api/trips/${tripId}/checkin`, {
+        method: "POST",
+        headers: buildAuthHeaders(true),
+        body: JSON.stringify({ kind: "toggle_stop", stopKey }),
+      });
+      const data = (await res.json()) as { trip?: PublicTripView };
+      if (res.ok && data.trip) setTrip(data.trip);
+    } catch {
+      setTrip((prev) => (prev ? { ...prev, myVisitedStopKeys: prevKeys } : prev));
+      showNotice("保存站点点亮失败，请重试");
+    } finally {
+      setCheckinBusyKey(null);
+    }
+  }
+
+  async function handleTogglePrepCheckin(prepKey: string) {
+    if (!trip) return;
+    const prevKeys = trip.myCheckedPrepKeys ?? [];
+    const nextKeys = prevKeys.includes(prepKey)
+      ? prevKeys.filter((k) => k !== prepKey)
+      : [...prevKeys, prepKey];
+    setTrip((prev) => (prev ? { ...prev, myCheckedPrepKeys: nextKeys } : prev));
+    setCheckinBusyKey(prepKey);
+    try {
+      const res = await fetch(`/api/trips/${tripId}/checkin`, {
+        method: "POST",
+        headers: buildAuthHeaders(true),
+        body: JSON.stringify({ kind: "toggle_prep", prepKey }),
+      });
+      const data = (await res.json()) as { trip?: PublicTripView };
+      if (res.ok && data.trip) setTrip(data.trip);
+    } catch {
+      setTrip((prev) => (prev ? { ...prev, myCheckedPrepKeys: prevKeys } : prev));
+      showNotice("保存准备清单失败，请重试");
+    } finally {
+      setCheckinBusyKey(null);
+    }
+  }
+
   async function handleSavePrivate(e: React.FormEvent) {
     e.preventDefault();
     setBusyVariant("bus");
@@ -826,9 +906,23 @@ export default function TripWorkspacePage() {
   }
 
   async function handleVote(optionId: string) {
+    if (votingPlanId) return;
+    const prevVotes = trip?.votes ?? {};
+    const myActorId = trip?.actorMemberId ?? demoActorId;
+    setVotingPlanId(optionId);
+    // 乐观更新，点击后立刻看到票数变化
+    setTrip((cur) =>
+      cur
+        ? {
+            ...cur,
+            votes: { ...cur.votes, [myActorId]: optionId },
+          }
+        : cur
+    );
     try {
       const res = await fetch(`/api/trips/${tripId}/vote`, {
         method: "POST",
+        cache: "no-store",
         headers: buildAuthHeaders(true),
         body: JSON.stringify({ optionId }),
       });
@@ -840,14 +934,21 @@ export default function TripWorkspacePage() {
         throw new Error(data.error || "投票失败");
       }
       setTrip(data.trip);
+      const totalForOption = Object.values(data.trip.votes).filter(
+        (v) => v === optionId
+      ).length;
       const myName =
         data.trip.members.find((m) => m.id === data.trip!.actorMemberId)?.name ||
         "你";
-      say(`收到${myName}的一票！投票只用来选大家更喜欢的路线哦。`, "present", {
+      showNotice(`已收到${myName}的投票（当前 ${totalForOption} 票）。`);
+      say(`收到${myName}的一票，投票用于选大家更喜欢的路线。`, "present", {
         speak: false,
       });
     } catch (err) {
+      setTrip((cur) => (cur ? { ...cur, votes: prevVotes } : cur));
       showNotice(err instanceof Error ? err.message : "投票失败");
+    } finally {
+      setVotingPlanId(null);
     }
   }
 
@@ -1089,25 +1190,43 @@ export default function TripWorkspacePage() {
 
   const activePlan =
     trip?.plans.find((p) => p.id === trip.activePlanId) ?? trip?.plans[0];
-  if (trip?.finishedAt) return <main className="mx-auto max-w-xl px-4 py-24"><TripWrapUp key={trip.id + trip.actorMemberId} trip={trip} onUpdate={setTrip} /></main>;
+  if (trip?.finishedAt) {
+    return (
+      <main
+        className="min-h-screen px-4 pt-10 pb-32 sm:pt-14"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 12% 3%, rgba(224, 240, 233, 0.72), transparent 34%), radial-gradient(circle at 90% 8%, rgba(249, 232, 218, 0.62), transparent 32%)",
+        }}
+      >
+        <div className="mx-auto max-w-2xl">
+          <TripWrapUp
+            key={trip.id + trip.actorMemberId}
+            trip={trip}
+            onUpdate={setTrip}
+          />
+        </div>
+      </main>
+    );
+  }
   const me = trip?.members.find((m) => m.id === trip.actorMemberId) ?? null;
 
   return (
-    <main className="min-h-screen px-4 pt-24 pb-36 sm:pt-28">
-      <div className="mx-auto max-w-xl space-y-4">
+    <main className="bg-watercolor-paper min-h-screen px-4 pt-20 pb-32 sm:pt-24">
+      <div className="mx-auto max-w-2xl space-y-4">
         {/* === 场景 A：朋友打开真实多人小队邀请链接时的「预览 -> 填称呼口令加入 / 满员拦截」门户 === */}
         {invitePreview && !trip && (
           <section
             ref={joinCardRef}
-            className="rounded-3xl border border-[#2E7D6F]/30 bg-white p-6 shadow-sm space-y-4"
+            className="rounded-[28px] border border-[#D4DFD8] bg-[#FFFDF8] p-6 shadow-[0_8px_28px_rgba(30,64,56,0.07)] space-y-4"
           >
             <div className="flex items-center justify-between">
               <Link
-                href="/"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#5C6662] hover:text-[#242B28]"
+                href="/start"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#5C6662] hover:text-[#1E4038]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                返回首页
+                返回发起页
               </Link>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -1228,64 +1347,101 @@ export default function TripWorkspacePage() {
           </section>
         )}
 
-        {/* === 场景 B：正式小队 / 单人试玩顶部导航栏 === */}
+        {/* === 场景 B：正式小队 / 单人试玩明亮水彩头图栏 === */}
         {(!invitePreview || trip) && (
           <header
             ref={headerRef}
-            className="rounded-2xl border border-[#E5DFD3] bg-white p-3.5 shadow-sm"
+            className="relative overflow-hidden rounded-[28px] border border-[#E3DBD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#EDF5F1] p-5 text-[#1D352D] shadow-[0_10px_28px_rgba(36,77,67,0.06)] sm:p-6"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-[#C8E2D6]/40 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-14 left-1/4 h-40 w-40 rounded-full bg-[#FADBC6]/35 blur-3xl"
+            />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
               <Link
-                href="/"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#5C6662] hover:text-[#242B28]"
+                href="/trips"
+                className="inline-flex items-center gap-1 rounded-full border border-[#D8E1DB] bg-white/88 px-3 py-1 text-[11px] font-medium text-[#274B40] shadow-2xs transition hover:border-[#244D43]/40 hover:bg-[#F1F6F3]"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                返回首页
+                <ArrowLeft className="h-3 w-3" />
+                我的小队
               </Link>
               {trip && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#242B28]">
-                    {trip.city} · {trip.days} 天 · {trip.expectedCount} 人
-                    <span className="ml-1.5 rounded bg-[#EFEAE0] px-1.5 py-0.5 text-[10px] text-[#5C6662]">
-                      v{trip.revision}
-                    </span>
-                  </span>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => { if (voiceEnabled) foxVoice.preparePlayback(); void fetchTrip(undefined, true); }}
+                    onClick={() => {
+                      if (voiceEnabled) foxVoice.preparePlayback();
+                      void fetchTrip(undefined, true);
+                    }}
                     title="同步其他朋友最新进度"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FAF8F4] px-2 py-1 text-[11px] text-[#5C6662] hover:bg-[#EFEAE0] cursor-pointer"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D8E1DB] bg-white/88 px-2.5 py-1 text-[11px] font-medium text-[#274B40] shadow-2xs transition hover:border-[#244D43]/40 hover:bg-[#F1F6F3]"
                   >
                     <RefreshCw className="h-3 w-3" />
                     同步
                   </button>
-                  <button type="button" aria-pressed={voiceEnabled} onClick={toggleVoice}
-                    className="rounded-full border px-3 py-1 text-xs text-[#286a59]">
+                  <button
+                    type="button"
+                    aria-pressed={voiceEnabled}
+                    onClick={toggleVoice}
+                    className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                      voiceEnabled
+                        ? "border-[#244D43] bg-[#244D43] text-white shadow-2xs"
+                        : "border-[#D8E1DB] bg-white/88 text-[#274B40] hover:border-[#244D43]/40 hover:bg-[#F1F6F3]"
+                    }`}
+                  >
                     {voiceEnabled ? "语音已开" : "开启语音"}
                   </button>
                 </div>
               )}
             </div>
 
+            {trip && (
+              <div className="relative z-10 mt-3.5 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-[10.5px] font-semibold tracking-[0.16em] text-[#3B6D5F] uppercase">
+                    {trip.mode === "demo"
+                      ? "SYNCTRIP · 独立单人试玩房"
+                      : "SYNCTRIP · 多人同行协商房"}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <h1 className="font-editorial text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[26px]">
+                      {trip.city} · {trip.days} 天 · {trip.expectedCount} 人
+                    </h1>
+                    <span className="rounded-full border border-[#D8E1DB] bg-[#EEF5F1] px-2 py-0.5 text-[10px] font-semibold text-[#2B5D4F]">
+                      v{trip.revision}
+                    </span>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#E2D9C9] bg-white/88 px-2.5 py-1 text-[11px] font-medium text-[#4D5D56] shadow-2xs">
+                  <Calendar className="h-3 w-3 text-[#2E7D6F]" />
+                  {trip.startDate || "日期待定"}
+                </span>
+              </div>
+            )}
+
             {/* 正式多人小队：只显示当前本人身份，严禁切视角偷看他人！ */}
             {trip && trip.mode === "multiplayer" && me && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#EEF7F4] px-3 py-2 text-xs">
-                <span className="font-semibold text-[#1F6458]">
+              <div className="relative z-10 mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DCE5DF] bg-[#F2F7F4]/90 px-3.5 py-2 text-xs">
+                <span className="font-semibold text-[#1D3D33]">
                   当前身份：{me.name}
                   {me.role === "organizer" ? "（发起人）" : "（队员）"}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-[#2E7D6F]">
-                  <Lock className="h-3 w-3" />
-                  独立会话隔离 · 仅可填写和修改自己的答案
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#456358]">
+                  <Lock className="h-3 w-3 text-[#2E7D6F]" />
+                  独立会话隔离 · 仅可查看与修改自己的答案
                 </span>
               </div>
             )}
 
             {/* 单人快速试玩模式：保留清晰的角色视角切换器 */}
             {(!trip || trip.mode === "demo") && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-[#5C6662] mr-1">
-                  单人试玩视角：
+              <div className="relative z-10 mt-3.5 flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#E5DDD0] bg-[#F3EFE6]/90 px-3 py-2.5">
+                <span className="mr-1 text-[11px] font-medium text-[#526059]">
+                  试玩视角：
                 </span>
                 {(
                   trip?.members ?? [
@@ -1298,10 +1454,10 @@ export default function TripWorkspacePage() {
                     key={m.id}
                     type="button"
                     onClick={() => handleSwitchDemoActor(m.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
                       demoActorId === m.id
-                        ? "bg-[#2E7D6F] text-white"
-                        : "bg-[#FAF8F4] text-[#5C6662] border border-[#E5DFD3] hover:bg-[#EFEAE0]"
+                        ? "bg-[#244D43] font-semibold text-white shadow-xs"
+                        : "border border-[#DDD5C7] bg-white/90 text-[#2E463E] hover:border-[#244D43]/40 hover:bg-white"
                     }`}
                   >
                     {m.name}
@@ -1311,10 +1467,10 @@ export default function TripWorkspacePage() {
                 <button
                   type="button"
                   onClick={() => handleSwitchDemoActor("OUTSIDER")}
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                  className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition ${
                     demoActorId === "OUTSIDER"
-                      ? "bg-[#B5472E] text-white"
-                      : "bg-[#FCECE6] text-[#B5472E] hover:bg-[#F8DBD0]"
+                      ? "bg-[#C85A3D] font-semibold text-white shadow-xs"
+                      : "border border-[#E8B8A9] bg-[#FDF1EC] text-[#A8472D] hover:bg-[#F9E3DA]"
                   }`}
                 >
                   越权测试（陌生人）
@@ -1460,9 +1616,8 @@ export default function TripWorkspacePage() {
               </div>
             )}
 
-            {trip.status === "in_trip" && <TripWrapUp key={trip.id + trip.actorMemberId} trip={trip} onUpdate={setTrip} />}
             {/* 三阶段主 Tab */}
-            <nav className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#EFEAE0] p-1">
+            <nav className="grid grid-cols-3 gap-1.5 rounded-[22px] border border-[#E2DACB] bg-[#F1ECE1]/90 p-1.5 shadow-2xs">
               {[
                 {
                   id: "private" as const,
@@ -1627,83 +1782,22 @@ export default function TripWorkspacePage() {
                       </button>
                     </div>
 
-                    {trip.lodging?.status === "booked" &&
-                      (isHangzhouCity(trip.city) ? (
-                        <div className="space-y-2">
-                          <select
-                            aria-label="选择已预订的杭州酒店"
-                            value={trip.lodging.hotelId ?? "hz-ht-hubin"}
-                            onChange={(e) =>
-                              void handleUpdateLodging({
-                                hotelId: e.target.value,
-                              })
-                            }
-                            className="w-full rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs text-[#242B28] focus:border-[#8F5D19] focus:outline-none"
-                          >
-                            {HANGZHOU_HOTELS.map((h) => (
-                              <option key={h.id} value={h.id}>
-                                {h.name}（{h.zone} · 参考 ¥{h.priceMin}–¥{h.priceMax}/晚）
-                              </option>
-                            ))}
-                            <option value="custom">
-                              其他酒店（自己填写名称和片区）
-                            </option>
-                          </select>
-                          {trip.lodging.hotelId === "custom" && (
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                              <input
-                                type="text"
-                                maxLength={48}
-                                value={surveyCustomHotel}
-                                onChange={(e) =>
-                                  setSurveyCustomHotel(e.target.value)
-                                }
-                                onBlur={() =>
-                                  void handleUpdateLodging({
-                                    hotelName: surveyCustomHotel.trim(),
-                                  })
-                                }
-                                placeholder="输入酒店名称，如：如家西湖店"
-                                className="rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
-                              />
-                              <select
-                                aria-label="选择杭州酒店所在片区"
-                                value={
-                                  trip.lodging.zoneId ?? "hz-zone-hubin"
-                                }
-                                onChange={(e) =>
-                                  void handleUpdateLodging({
-                                    zoneId: e.target.value,
-                                    hotelName: surveyCustomHotel.trim(),
-                                  })
-                                }
-                                className="rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
-                              >
-                                {HANGZHOU_STAY_ZONES.map((z) => (
-                                  <option key={z.id} value={z.id}>
-                                    片区：{z.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <input
-                          type="text"
-                          maxLength={48}
-                          value={surveyCustomHotel}
-                          onChange={(e) => setSurveyCustomHotel(e.target.value)}
-                          onBlur={() =>
-                            void handleUpdateLodging({
-                              hotelId: "custom",
-                              hotelName: surveyCustomHotel.trim(),
-                            })
-                          }
-                          placeholder={`填写${trip.city}已预订的酒店名或所在片区`}
-                          className="w-full rounded-xl border border-[#DDD4C2] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
-                        />
-                      ))}
+                    {trip.lodging?.status === "booked" && (
+                      <HotelSearchPicker
+                        compact
+                        city={trip.city}
+                        hotelId={trip.lodging.hotelId}
+                        hotelName={trip.lodging.hotelName}
+                        zoneId={trip.lodging.zoneId}
+                        onChange={(next) =>
+                          void handleUpdateLodging({
+                            hotelId: next.hotelId,
+                            hotelName: next.hotelName,
+                            zoneId: next.zoneId,
+                          })
+                        }
+                      />
+                    )}
                   </div>
 
                   <fieldset className="space-y-3 rounded-2xl border border-[#bdd1be] bg-[#f4f8ef] p-4">
@@ -2102,6 +2196,58 @@ export default function TripWorkspacePage() {
                 </section>
 
                 {/* 仅当前本人可见的私密生效回执（其他成员接口和页面均不包含此内容） */}
+                {/* 全队公开「相处互补提示卡」（仅基于已公开的温和人格卡，绝不碰任何私密数字） */}
+                {(() => {
+                  const withPersona = trip.members.filter((m) => m.personaCard);
+                  if (withPersona.length < 2) return null;
+                  const uniqueTitles = Array.from(
+                    new Set(withPersona.map((m) => m.personaCard!.title))
+                  );
+                  const summaryText =
+                    uniqueTitles.length === 1
+                      ? `大家目前的公开节奏挺同频（都是「${uniqueTitles[0]}」），一起按松弛步调走就行，中途想加歇脚随时商量。`
+                      : `你们小队刚好有 ${uniqueTitles.length} 种互补节奏：${uniqueTitles.join(" + ")}。知伴把松紧与顺路餐点拆进了下面几版方案里，也可以分段各逛一会儿再准点汇合。`;
+                  return (
+                    <section className="rounded-[24px] border border-[#E5DDD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#EFF6F2] p-4 shadow-[0_4px_16px_rgba(36,77,67,0.04)]">
+                      <div className="flex items-start gap-3">
+                        <img
+                          src="/mascot/v7-poses/04_happy.png"
+                          alt="知伴"
+                          className="h-10 w-10 shrink-0 rounded-full border border-[#DFD5C2] bg-white object-cover object-top"
+                        />
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-editorial text-sm font-bold text-[#1B332B]">
+                              小队相处互补提示
+                            </span>
+                            <span className="rounded-full border border-[#D8E1DB] bg-white/90 px-2 py-0.5 text-[10px] font-medium text-[#3A685B]">
+                              仅基于公开偏好 · 不含私密底线
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[#46544E]">
+                            {summaryText}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {withPersona.map((m) => (
+                              <span
+                                key={`persona-${m.id}`}
+                                title={m.personaCard!.tagline}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#E2DACB] bg-white px-2.5 py-1 text-[11px] text-[#283B34]"
+                              >
+                                <span className="font-semibold">{m.name}</span>
+                                <span className="text-[#8B958F]">·</span>
+                                <span className="text-[#2E6B5C]">
+                                  {m.personaCard!.title}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })()}
+
                 {trip.plans.length > 0 &&
                   trip.myPrivateReceipts &&
                   trip.myPrivateReceipts.length > 0 && (
@@ -2128,28 +2274,16 @@ export default function TripWorkspacePage() {
                     </section>
                   )}
 
+                {/* 按天可点亮的随行行程地图（点站点看游玩建议、门票预约与防漏勾选清单） */}
                 {trip.plans.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document
-                        .getElementById("trip-hotel-section")
-                        ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                    }
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border border-[#E5DAC6] bg-[#FBF7EE] px-4 py-2.5 text-left text-xs transition hover:border-[#C9B38C]"
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[#5A3B0F]">
-                      <BedDouble className="h-4 w-4 shrink-0 text-[#8F5D19]" />
-                      {trip.lodging?.status === "booked"
-                        ? "已填酒店 · 已按住处算好附近景点与步行/地铁/打车费"
-                        : trip.lodging?.status === "unbooked"
-                          ? "还没订酒店 · 已按行程排好顺路酒店推荐与预订入口"
-                          : "住宿未选 · 可选「已订查交通费」或「未订推荐酒店」"}
-                    </span>
-                    <span className="shrink-0 font-semibold text-[#8F5D19]">
-                      去查看 ↓
-                    </span>
-                  </button>
+                  <div id="trip-interactive-map">
+                    <InteractivePlanMap
+                      trip={trip}
+                      onToggleStop={handleToggleStopCheckin}
+                      onTogglePrep={handleTogglePrepCheckin}
+                      busyKey={checkinBusyKey}
+                    />
+                  </div>
                 )}
 
                 {trip.plans.length === 0 ? (
@@ -2476,11 +2610,12 @@ export default function TripWorkspacePage() {
                         <div className="flex items-center gap-2.5">
                           <button
                             type="button"
+                            disabled={votingPlanId === plan.id}
                             onClick={() => handleVote(plan.id)}
-                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${
                               myVoted
-                                ? "border-[#2E7D6F] bg-[#EEF7F4] text-[#2E7D6F]"
-                                : "border-[#E5DFD3] bg-white text-[#5C6662]"
+                                ? "border-[#244D43] bg-[#E8F3EE] text-[#1E4F42]"
+                                : "border-[#E2DACB] bg-white text-[#5C6662] hover:border-[#244D43]/40"
                             }`}
                           >
                             <ThumbsUp className="h-3.5 w-3.5" />
@@ -2547,6 +2682,10 @@ export default function TripWorkspacePage() {
                     <TripHotelPanel
                       trip={trip}
                       onUpdateLodging={handleUpdateLodging}
+                      onReplanForHotel={() =>
+                        handleGeneratePlans(Boolean(trip.planIsDraft))
+                      }
+                      replanBusy={busyMsg !== null}
                       defaultPlanId={activePlan?.id ?? null}
                     />
                   </div>
@@ -2740,7 +2879,9 @@ export default function TripWorkspacePage() {
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs font-bold text-[#242B28]">
-                                  选项 {idx + 1} · {opt.title}
+                                  {/^选项\s*\d+/.test(opt.title)
+                                    ? opt.title
+                                    : `选项 ${idx + 1} · ${opt.title}`}
                                 </span>
                                 <span className="rounded-full bg-[#FAF8F4] border border-[#E5DFD3] px-2 py-0.5 text-[10px] font-semibold text-[#5C6662]">
                                   {supportCount} 人支持
@@ -2844,130 +2985,275 @@ export default function TripWorkspacePage() {
                     </div>
                   )}
 
-                  {/* 发起新的全队公开调整商量 */}
-                  <div className="space-y-3">
-                    <div>
-                      <h3 className="text-sm font-bold text-[#242B28]">
-                        旅途中想调整行程？发起全队商量
-                      </h3>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#5C6662]">
-                        行程已确认并进入游玩阶段，任何调整都会同步给全体同行人知情并表态，不会未经通知改动已定计划。系统会同时生成「全员改轻松」和「分段兼顾、准点汇合」两套备选，兼顾每个人的体验。
-                      </p>
-                    </div>
-                    <input
-                      type="text"
-                      value={proposalNote}
-                      onChange={(e) => setProposalNote(e.target.value)}
-                      placeholder="补充具体情况（例如：下午走了有点累，想少走一段或进室内坐一会儿）"
-                      className="w-full rounded-xl border border-[#E5DFD3] bg-[#FAF8F4] px-3 py-2 text-xs focus:border-[#2E7D6F] focus:outline-none"
-                    />
-                    <label className="flex items-center gap-2 text-[11px] text-[#5C6662] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={proposalGentleRelay}
-                        onChange={(e) =>
-                          setProposalGentleRelay(e.target.checked)
-                        }
-                        className="h-3.5 w-3.5 rounded accent-[#2E7D6F]"
-                      />
-                      由知伴代为温和转达（不突出个人名字，但仍向全队公开方案供大家表态）
-                    </label>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      {[
-                        "突然下雨了",
-                        "下午想少走一点",
-                        "临时想换家馆子",
-                      ].map((sc) => (
+                  {/* 发起新的全队公开调整商量（强化「知伴温和转达 · 给台阶」预览与微信群复制） */}
+                  {(() => {
+                    const cleanNote = proposalNote.trim();
+                    const opener = proposalGentleRelay
+                      ? "知伴替大家开个口：有小伙伴觉得"
+                      : `${me?.name || "我"}想跟大家商量一下：`;
+                    const scenarioBody =
+                      replanScenario === "突然下雨了"
+                        ? "这会儿外头下雨不太好走，要不要先换到顺路的室内/茶馆坐会儿，或者想继续逛的同学分头走、晚点在饭点汇合？"
+                        : replanScenario === "临时想换家馆子"
+                          ? "下一顿想换一家更顺口或少排队的馆子，我整理了两版不绕路的备选，大家挑个最想吃的？"
+                          : "走了这一段有点累，要不要把下午排松一点、顺路找个地方坐下喝口水，或者分头慢逛再准点汇合？";
+                    const relayPreview = `${opener}${scenarioBody}${cleanNote ? `（补充：${cleanNote}）` : ""} 已过天数保持不动，下面两套备选大家投票决定。`;
+
+                    async function handleCopyRelayScript() {
+                      try {
+                        await navigator.clipboard.writeText(relayPreview);
+                        setCopiedRelay(true);
+                        showNotice("已复制温和商量话术，可直接发到微信群。");
+                        window.setTimeout(() => setCopiedRelay(false), 2200);
+                      } catch {
+                        showNotice("复制未成功，可以手动选中上方话术复制。");
+                      }
+                    }
+
+                    return (
+                      <div id="replan-panel" className="scroll-mt-24 space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <h3 className="font-editorial text-base font-bold text-[#1B332B]">
+                              不好意思开口改行程？让知伴给台阶
+                            </h3>
+                            <p className="mt-1 text-[11px] leading-relaxed text-[#5C6662]">
+                              选一个情况，知伴会同时给出「全员改轻松」和「分段兼顾、准点汇合」两套公开备选让大家表态，已过天数严格锁定。
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full border border-[#ECCDBE] bg-[#FDF2EB] px-2.5 py-0.5 text-[10px] font-semibold text-[#A8482B]">
+                            防尴尬缓冲
+                          </span>
+                        </div>
+
+                        {/* 1. 选当前情况 */}
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          {[
+                            "突然下雨了",
+                            "下午想少走一点",
+                            "临时想换家馆子",
+                          ].map((sc) => {
+                            const active = replanScenario === sc;
+                            return (
+                              <button
+                                key={sc}
+                                type="button"
+                                onClick={() => setReplanScenario(sc)}
+                                className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                                  active
+                                    ? "border-[#244D43] bg-[#E8F3EE] text-[#1A4338] shadow-2xs"
+                                    : "border-[#E3DBD0] bg-[#FAF8F4] text-[#4E5C56] hover:border-[#C5BDB0] hover:bg-white"
+                                }`}
+                              >
+                                {sc}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* 2. 可选补充 */}
+                        <input
+                          type="text"
+                          value={proposalNote}
+                          onChange={(e) => setProposalNote(e.target.value)}
+                          placeholder="可选补充（例如：想先找家茶馆坐 30 分钟，或想吃清淡热汤面）"
+                          className="w-full rounded-xl border border-[#DFD7C8] bg-[#FAF8F4] px-3 py-2 text-xs text-[#242B28] focus:border-[#244D43] focus:bg-white"
+                        />
+
+                        {/* 3. 醒目的温和转达开关 */}
+                        <label
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border p-3 transition ${
+                            proposalGentleRelay
+                              ? "border-[#BEDAD0] bg-[#EEF7F3]"
+                              : "border-[#E5DFD3] bg-[#FAF8F4]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={proposalGentleRelay}
+                            onChange={(e) =>
+                              setProposalGentleRelay(e.target.checked)
+                            }
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-[#244D43]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-xs font-semibold text-[#1D4439]">
+                              由知伴代为温和转达（不点名、保体面）
+                            </span>
+                            <span className="mt-0.5 block text-[11px] leading-relaxed text-[#526059]">
+                              公开商量时不突出是谁提出的；取消勾选则会以你的名字发起。两种方式都会同步全队投票，不会暗改已定行程。
+                            </span>
+                          </div>
+                        </label>
+
+                        {/* 4. 实时转述话术预览 + 一键复制发微信群 */}
+                        <div className="rounded-2xl border border-[#E6DAC6] bg-[#FBF7EE] p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#6F4C16]">
+                              <img
+                                src="/mascot/v7-poses/05_care.png"
+                                alt="知伴"
+                                className="h-5 w-5 rounded-full border border-[#DFD2BA] bg-white object-cover object-top"
+                              />
+                              知伴将这样替你开口：
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyRelayScript()}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DFD2BA] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#285E4F] transition hover:bg-[#EAF4EF]"
+                            >
+                              {copiedRelay ? (
+                                <Check className="h-3 w-3" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              {copiedRelay ? "已复制" : "复制发微信群"}
+                            </button>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[#3E4742]">
+                            “{relayPreview}”
+                          </p>
+                        </div>
+
+                        {/* 5. 正式发起双备选商量 */}
                         <button
-                          key={sc}
                           type="button"
                           disabled={busyMsg !== null}
                           onClick={() =>
                             handleCreateProposal(
-                              sc,
+                              replanScenario,
                               Array.from({ length: trip.days }, (_, i) => i + 1)
                             )
                           }
-                          className="rounded-xl border border-[#E07A5F]/40 bg-[#FCECE6] px-3 py-2.5 text-xs font-semibold text-[#B5472E] hover:bg-[#F9DDD2] disabled:opacity-60 cursor-pointer"
+                          className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#C85A3D] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(200,90,61,0.2)] transition hover:bg-[#B04B30] disabled:opacity-60"
                         >
-                          {sc}（发起商量）
+                          发起「{replanScenario}」全队商量（生成双备选）
                         </button>
-                      ))}
-                    </div>
-                  </div>
+                      </div>
+                    );
+                  })()}
                 </section>
 
                 {activePlan && (
+                  <InteractivePlanMap
+                    trip={trip}
+                    plan={activePlan}
+                    allowPlanSwitch={false}
+                    onToggleStop={handleToggleStopCheckin}
+                    onTogglePrep={handleTogglePrepCheckin}
+                    busyKey={checkinBusyKey}
+                    heading="旅途中 · 随行点亮地图"
+                  />
+                )}
+
+                {activePlan && (
                   <section className="space-y-3">
-                    {/* 地图已独立成「旅行地图」页，这里只放一个入口，不再内嵌地图 */}
-                    <a
-                      href="/map"
-                      className="flex items-center justify-between gap-2 rounded-3xl border border-[#2E7D6F]/30 bg-gradient-to-b from-[#F4FAF8] to-white p-4 shadow-sm"
+                    {/* 精简操作栏：带当前 tripId 直达独立地图页，不串到旧房间 */}
+                    <Link
+                      href={`/map?tripId=${encodeURIComponent(trip.id)}`}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBDAD2] bg-[#F2F8F5] px-4 py-3 text-xs transition hover:border-[#244D43]/45 hover:bg-[#E7F2EC]"
                     >
-                      <span className="flex items-center gap-2">
-                        <span className="text-lg">🗺️</span>
-                        <span>
-                          <span className="block text-sm font-bold text-[#1F5E50]">
-                            打开旅行地图
-                          </span>
-                          <span className="block text-[11px] text-[#5C6662]">
-                            计划已确定，去地图看看路线顺不顺、到哪一步了
-                          </span>
-                        </span>
+                      <span className="inline-flex items-center gap-2 font-semibold text-[#1E4F42]">
+                        <MapIcon className="h-4 w-4 text-[#2E7D6F]" />
+                        全屏打开「{trip.city}」旅行地图与公交折线
                       </span>
-                      <span className="text-sm font-semibold text-[#2E7D6F]">
+                      <span className="shrink-0 font-semibold text-[#244D43]">
                         进入 →
                       </span>
-                    </a>
-                    {activePlan.days.map((day) => {
-                      const isLocked =
-                        day.locked || day.day < trip.currentTripDay;
-                      return (
-                        <div
-                          key={day.day}
-                          className={`rounded-3xl border p-4 space-y-2.5 ${
-                            isLocked
-                              ? "border-[#D6CFC2] bg-[#F3EFE6]/70"
-                              : "border-[#2E7D6F]/30 bg-white shadow-sm"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-bold text-[#242B28]">
-                              第 {day.day} 天 · {day.theme}
-                            </span>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                isLocked
-                                  ? "bg-[#E5DFD3] text-[#5C6662]"
-                                  : "bg-[#EEF7F4] text-[#2E7D6F]"
-                              }`}
-                            >
-                              {isLocked && <Lock className="h-3 w-3" />}
-                              {isLocked ? "已结束 · 锁定" : `集合 ${day.meetTime}`}
-                            </span>
-                          </div>
-                          {day.stops.map((stop) => (
-                            <div
-                              key={stop.id}
-                              className="rounded-xl bg-white/90 border border-[#EFEAE0] p-3 text-xs space-y-1"
-                            >
-                              <div className="font-semibold text-[#242B28]">
-                                {stop.time} {stop.name}
-                              </div>
-                              {stop.restNote && (
-                                <div className="text-[11px] font-medium text-[#1F6458]">
-                                  歇脚提示：{stop.restNote}
+                    </Link>
+
+                    {/* 完整文字时间表默认折叠，避免和上方点亮地图重复铺两遍 */}
+                    <div className="rounded-[24px] border border-[#E4DDD0] bg-[#FFFDF8] px-4 py-3 shadow-2xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowIntripScheduleText((v) => !v)
+                        }
+                        className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-[#1E3B33]"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <List className="h-3.5 w-3.5 text-[#2E7D6F]" />
+                          完整文字时间表（共{" "}
+                          {activePlan.days.reduce(
+                            (sum, d) => sum + d.stops.length,
+                            0
+                          )}{" "}
+                          站）
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#616E68]">
+                          {showIntripScheduleText ? "收起" : "展开查看"}
+                          {showIntripScheduleText ? (
+                            <ChevronUp className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </span>
+                      </button>
+
+                      {showIntripScheduleText && (
+                        <div className="mt-3 space-y-3 border-t border-dashed border-[#E6DFD2] pt-3">
+                          {activePlan.days.map((day) => {
+                            const isLocked =
+                              day.locked || day.day < trip.currentTripDay;
+                            return (
+                              <div
+                                key={day.day}
+                                className={`space-y-2 rounded-2xl border p-3.5 ${
+                                  isLocked
+                                    ? "border-[#D6CFC2] bg-[#F3EFE6]/70"
+                                    : "border-[#D6E3DC] bg-white"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-bold text-[#242B28]">
+                                    第 {day.day} 天 · {day.theme}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                                      isLocked
+                                        ? "bg-[#E5DFD3] text-[#5C6662]"
+                                        : "bg-[#EEF7F4] text-[#245F50]"
+                                    }`}
+                                  >
+                                    {isLocked && <Lock className="h-3 w-3" />}
+                                    {isLocked
+                                      ? "已结束 · 锁定"
+                                      : `集合 ${day.meetTime}`}
+                                  </span>
                                 </div>
-                              )}
-                              <div className="text-[11px] text-[#5C6662]">
-                                {stop.zhihuTip}
+                                {day.stops.map((stop) => (
+                                  <div
+                                    key={stop.id}
+                                    className="space-y-1 rounded-xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-2.5 text-xs"
+                                  >
+                                    <div className="font-semibold text-[#242B28]">
+                                      {stop.time} {stop.name}
+                                    </div>
+                                    {stop.restNote && (
+                                      <div className="text-[11px] font-medium text-[#1F6458]">
+                                        歇脚提示：{stop.restNote}
+                                      </div>
+                                    )}
+                                    <div className="text-[11px] text-[#5C6662]">
+                                      {stop.zhihuTip}
+                                    </div>
+                                  </div>
+                                ))}
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
-                      );
-                    })}
+                      )}
+                    </div>
                   </section>
+                )}
+
+                {trip.status === "in_trip" && (
+                  <TripWrapUp
+                    key={trip.id + trip.actorMemberId}
+                    trip={trip}
+                    onUpdate={setTrip}
+                  />
                 )}
 
                 {trip.revisionHistory.length > 0 && (

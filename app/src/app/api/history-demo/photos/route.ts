@@ -2,7 +2,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { VALID_NANJING_SPOT_IDS } from "@/lib/historyDemo";
+import { VALID_DEMO_SPOT_IDS } from "@/lib/historyDemo";
 import {
   attachDemoSessionCookie,
   getDemoAlbumDir,
@@ -19,7 +19,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 function getSpotId(req: Request): string | null {
   const spot = new URL(req.url).searchParams.get("stop") ?? "";
-  return VALID_NANJING_SPOT_IDS.has(spot) ? spot : null;
+  return VALID_DEMO_SPOT_IDS.has(spot) ? spot : null;
 }
 
 export async function POST(req: Request) {

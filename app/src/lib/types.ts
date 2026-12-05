@@ -62,6 +62,8 @@ export interface MemberRecord {
   /** 服务端私密会话令牌，严禁出现在任何公开视图里 */
   sessionToken?: string;
   visitedStopKeys?: string[];
+  /** 仅本人可见：行前与随行防漏准备清单已勾选项 */
+  checkedPrepKeys?: string[];
   joinedAt?: string;
   submitted: boolean;
   submittedAt: string | null;
@@ -317,6 +319,7 @@ export interface PublicTripView {
    */
   lodgingStatus?: "unsure" | "not_yet" | "booked";
   myVisitedStopKeys?: string[];
+  myCheckedPrepKeys?: string[];
   currentTripDay: number;
   activePlanId: string | null;
   planIsDraft: boolean;

@@ -1,14 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --bg-paper: #faf8f4;
-  --bg-card: #ffffff;
-  --ink: #242b28;
-  --ink-muted: #5c6662;
-  --lake-teal: #2e7d6f;
+  --bg-paper: #faf7f1;
+  --bg-card: #fffdf9;
+  --ink: #1e2d27;
+  --ink-muted: #5c6862;
+  --lake-teal: #244d43;
+  --lake-teal-soft: #3f7a6c;
+  --mist-sage: #e4f0ea;
   --warm-apricot: #e07a5f;
-  --soft-sand: #f1ece1;
-  --border-warm: #e5dfd3;
+  --mist-peach: #fbede2;
+  --soft-gold: #e7dcb9;
+  --soft-sand: #f2ece0;
+  --border-warm: #e5ddd0;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
@@ -22,4 +30,50 @@ body {
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+/* 现代手账/杂志风衬线大标题（macOS 苹方+宋体/华文宋体/Noto Serif SC，优雅克制不幼稚） */
+.font-editorial {
+  font-family:
+    "Songti SC",
+    "STSong",
+    "Noto Serif SC",
+    "Source Han Serif SC",
+    "Georgia",
+    serif;
+  letter-spacing: -0.01em;
+}
+
+/* 明亮通透的温柔水彩纸背景（柔雾淡青 + 暖杏 + 淡金 + 极细纸纹噪点） */
+.bg-watercolor-paper {
+  background-color: #faf7f1;
+  background-image:
+    radial-gradient(circle at 8% 4%, rgba(212, 234, 224, 0.65), transparent 36%),
+    radial-gradient(circle at 92% 6%, rgba(251, 228, 210, 0.62), transparent 34%),
+    radial-gradient(circle at 52% 48%, rgba(244, 235, 212, 0.34), transparent 48%),
+    radial-gradient(rgba(68, 86, 78, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+}
+
+/* 去除浏览器点击按钮时突兀的原生黄/蓝外框，改为柔和的键盘焦点环 */
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+select:focus:not(:focus-visible) {
+  outline: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(36, 77, 67, 0.38);
+  outline-offset: 2px;
+}
+
+/* 温和的横向滚动条样式，避免桌面端粗滚动条破坏手账卡片观感 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(36, 77, 67, 0.18) transparent;
 }

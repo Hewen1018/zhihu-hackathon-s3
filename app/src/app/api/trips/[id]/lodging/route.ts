@@ -44,7 +44,17 @@ export async function POST(
       );
     }
 
-    trip.lodging = sanitizeTripLodging(parsed.data, trip.days, trip.lodging);
+    const prev = trip.lodging;
+    const next = sanitizeTripLodging(parsed.data, trip.days, trip.lodging);
+    const locationChanged =
+      prev?.status !== next.status ||
+      prev?.hotelId !== next.hotelId ||
+      prev?.zoneId !== next.zoneId ||
+      (next.hotelId === "custom" && prev?.hotelName !== next.hotelName);
+    trip.lodging = next;
+    if (locationChanged && trip.plans.length > 0) {
+      trip.needsRecheck = true;
+    }
     saveTrip(trip);
 
     return NextResponse.json({

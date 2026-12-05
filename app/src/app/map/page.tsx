@@ -1,38 +1,82 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { Map as MapIcon, Compass } from "lucide-react";
+import { Compass } from "lucide-react";
 import { readAllTrips } from "@/lib/store";
 import { resolveTripActor } from "@/lib/session";
 import { toPublicTripView } from "@/lib/privacy";
-import { RouteRibbon } from "@/components/RouteRibbon";
+import {
+  MapPageClient,
+  type MapTripOption,
+} from "@/components/MapPageClient";
+import type { Trip } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default async function MapPage() {
+function tripSortTs(t: Trip): number {
+  const revAt = t.revisionHistory[t.revisionHistory.length - 1]?.createdAt;
+  if (revAt) {
+    const ms = Date.parse(revAt);
+    if (!Number.isNaN(ms)) return ms;
+  }
+  const joined = t.members[0]?.joinedAt;
+  if (joined) {
+    const ms = Date.parse(joined);
+    if (!Number.isNaN(ms)) return ms;
+  }
+  const m = /^(?:trip|demo)-([0-9a-z]+)-/i.exec(t.id);
+  if (m) {
+    const parsed = parseInt(m[1], 36);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
+}
+
+export default async function MapPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tripId?: string }>;
+}) {
+  const sp = await searchParams;
+  const requestedTripId =
+    typeof sp?.tripId === "string" ? sp.tripId.trim() : "";
   const req = new Request("http://localhost", { headers: await headers() });
 
-  // 找出"已经确认了方案"的行程。地图只在计划建好后才有意义。
-  // 不再按 mode 过滤（demo / 旧数据 mode 可能为空）；多人房优先用会话凭证认人，
-  // 认不出时对单人/demo 房退回到第一个成员，保证 demo 也能看到地图效果。
-  let trip = null;
-  let actorId = "";
-  for (const t of Object.values(readAllTrips())
-    .filter((t) => !t.finishedAt && t.activePlanId && t.plans.some((p) => p.id === t.activePlanId))
-    .sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""))) {
+  const allCandidates = Object.values(readAllTrips())
+    .filter((t) => !t.finishedAt && t.plans.length > 0)
+    .sort((a, b) => {
+      const aConf = a.activePlanId ? 1 : 0;
+      const bConf = b.activePlanId ? 1 : 0;
+      if (aConf !== bConf) return bConf - aConf;
+      const tsDiff = tripSortTs(b) - tripSortTs(a);
+      if (tsDiff !== 0) return tsDiff;
+      return b.revision - a.revision;
+    });
+
+  const accessible: Array<{ trip: Trip; actorId: string }> = [];
+  for (const t of allCandidates) {
     const actor = resolveTripActor(req, t);
     if (actor) {
-      trip = t;
-      actorId = actor.id;
-      break;
-    }
-    if (t.mode !== "multiplayer" && t.members[0]) {
-      // demo / 单人试玩房：没有多人会话凭证，用首个成员视角展示
-      trip = t;
-      actorId = t.members[0].id;
-      break;
+      accessible.push({ trip: t, actorId: actor.id });
+    } else if (t.mode !== "multiplayer" && t.members[0]) {
+      accessible.push({ trip: t, actorId: t.members[0].id });
     }
   }
-  const plan = trip?.plans.find((p) => p.id === trip.activePlanId) ?? null;
+
+  const picked =
+    (requestedTripId
+      ? accessible.find((entry) => entry.trip.id === requestedTripId)
+      : null) ??
+    accessible[0] ??
+    null;
+
+  const trip = picked?.trip ?? null;
+  const actorId = picked?.actorId ?? "";
+
+  const confirmedPlan = trip?.activePlanId
+    ? trip.plans.find((p) => p.id === trip.activePlanId) ?? null
+    : null;
+  const plan = confirmedPlan ?? trip?.plans[0] ?? null;
+
   let view = null;
   try {
     view = trip ? toPublicTripView(trip, actorId) : null;
@@ -40,37 +84,60 @@ export default async function MapPage() {
     view = null;
   }
 
-  return (
-    <main className="mx-auto max-w-xl space-y-5 px-5 pt-20 pb-28">
-      <header className="flex items-center gap-2 text-[#1f5e50]">
-        <MapIcon size={22} />
-        <h1 className="text-2xl font-semibold">旅行地图</h1>
-      </header>
+  // 生成自然友好的行程名称（不把内部哈希码暴露给普通用户）
+  const baseCounts = new Map<string, number>();
+  const tripOptions: MapTripOption[] = accessible
+    .slice(0, 12)
+    .map(({ trip: t }) => {
+      const shortDate = t.startDate ? t.startDate.slice(5) : "";
+      const roleTag =
+        t.mode === "multiplayer"
+          ? `${t.organizerName || t.members[0]?.name || "好友"}小队`
+          : "试玩房";
+      const status = t.activePlanId ? "已拍板" : "候选";
+      const base = `${t.city} ${t.days}日${shortDate ? ` · ${shortDate}` : ""}（${roleTag}·${status}）`;
+      const seq = (baseCounts.get(base) ?? 0) + 1;
+      baseCounts.set(base, seq);
+      return {
+        id: t.id,
+        label: seq > 1 ? `${base} ${seq}` : base,
+      };
+    });
 
-      {trip && plan && view ? (
-        <>
-          <p className="text-sm text-[#5c6662]">
-            {trip.city} · 这份计划已经定好了。地图会按行程时间自动更新，随时进来都能看队伍到哪一步。
-          </p>
-          <RouteRibbon plan={plan} trip={view} />
-        </>
-      ) : (
-        // 还没有确认的计划：不显示空地图，而是引导去建计划
-        <div className="flex flex-col items-center rounded-3xl border border-dashed border-[#c6d5ca] bg-[#fffdf7] p-8 text-center">
-          <span className="mb-3 text-5xl opacity-70">🗺️</span>
-          <h2 className="text-lg font-semibold text-[#2e6a59]">还没有可显示的地图</h2>
-          <p className="mt-2 max-w-xs text-sm text-[#60705f]">
-            旅行地图会在你们确定好一份行程方案之后自动生成。先去和朋友一起把计划定下来吧。
-          </p>
-          <Link
-            href="/start"
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#286a59] px-6 py-3 text-sm font-semibold text-white"
-          >
-            <Compass size={18} />
-            去制定一个旅行计划
-          </Link>
-        </div>
-      )}
+  return (
+    <main className="bg-watercolor-paper min-h-screen px-4 pt-5 pb-32 sm:px-6 sm:pt-7">
+      <div className="mx-auto max-w-5xl">
+        {trip && plan && view ? (
+          <MapPageClient
+            key={trip.id}
+            initialTrip={view}
+            plan={plan}
+            isConfirmed={Boolean(confirmedPlan)}
+            tripOptions={tripOptions}
+          />
+        ) : (
+          <div className="mx-auto mt-10 flex max-w-md flex-col items-center rounded-[28px] border border-[#E4DDD0] bg-[#FFFDF9]/95 p-10 text-center shadow-[0_10px_30px_rgba(36,77,67,0.06)]">
+            <img
+              src="/mascot/v7-poses/03_thinking.png"
+              alt="知伴小雪狐"
+              className="mb-4 h-24 w-24 object-contain"
+            />
+            <h1 className="font-editorial text-2xl font-bold text-[#1D352D]">
+              还没有展开的旅行地图
+            </h1>
+            <p className="mt-2.5 text-xs leading-relaxed text-[#5F6C66]">
+              生成或确认行程方案后，这里会自动铺开水彩手账地图，到站可点亮、拍美食生成手账卡并勾选防漏清单。
+            </p>
+            <Link
+              href="/start"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#244D43] px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1B3C34]"
+            >
+              <Compass size={15} />
+              去发起一趟旅行
+            </Link>
+          </div>
+        )}
+      </div>
     </main>
   );
 }

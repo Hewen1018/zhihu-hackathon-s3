@@ -37,6 +37,7 @@ export const CHINA_CITY_COORDS: CityGeoEntry[] = [
   { name: "北京", provinceAdcode: "110000", provinceName: "北京市", lon: 116.4074, lat: 39.9042 },
   { name: "天津", provinceAdcode: "120000", provinceName: "天津市", lon: 117.2009, lat: 39.0842 },
   { name: "成都", provinceAdcode: "510000", provinceName: "四川省", lon: 104.0665, lat: 30.5723 },
+  { name: "四川", provinceAdcode: "510000", provinceName: "四川省", lon: 104.0665, lat: 30.5723 },
   { name: "重庆", provinceAdcode: "500000", provinceName: "重庆市", lon: 106.5516, lat: 29.563 },
   { name: "西安", provinceAdcode: "610000", provinceName: "陕西省", lon: 108.9398, lat: 34.3416 },
   { name: "广州", provinceAdcode: "440000", provinceName: "广东省", lon: 113.2644, lat: 23.1291 },
@@ -260,6 +261,282 @@ export const DEFAULT_LIT_NANJING_IDS: string[] = NANJING_DEMO_SPOTS.filter(
 export const VALID_NANJING_SPOT_IDS = new Set<string>(
   NANJING_DEMO_SPOTS.map((s) => s.id)
 );
+
+export const GUANGZHOU_DEMO_META = {
+  id: "demo-guangzhou",
+  city: "广州",
+  provinceAdcode: "440000",
+  provinceName: "广东省",
+  dateLabel: "2026-10-19 · 2 天（示例行程）",
+  lon: 113.2644,
+  lat: 23.1291,
+} as const;
+
+export const GUANGZHOU_DEMO_SPOTS: DemoFootprintSpot[] = [
+  {
+    id: "gz-yongqing",
+    name: "永庆坊 · 恩宁路",
+    shortLabel: "永庆坊",
+    category: "sight",
+    district: "荔湾区",
+    day: 1,
+    timeHint: "第 1 天 上午",
+    address: "广州市荔湾区恩宁路 99 号一带",
+    hoursNote: "街区全天开放，展馆与商户时段以现场为准",
+    summary: "西关骑楼老街与活化文创街区，平路好走、沿河月亮桥很适合朋友停下来合影。",
+    tags: ["骑楼", "老街", "平路"],
+    lon: 113.2376,
+    lat: 23.116,
+    labelSide: "left",
+    defaultLit: true,
+  },
+  {
+    id: "gz-taotaoju",
+    name: "陶陶居（第十甫路总店）",
+    shortLabel: "陶陶居",
+    category: "restaurant",
+    district: "荔湾区",
+    day: 1,
+    timeHint: "第 1 天 早茶",
+    address: "广州市荔湾区第十甫路 20 号",
+    hoursNote: "参考营业 08:00–16:30、17:00–21:30（以门店为准）",
+    summary: "百年西关早茶老字号，虾饺、烧卖、红米肠份量刚好，很适合 3–4 个朋友拼桌多点几样。",
+    tags: ["早茶", "适合拼桌"],
+    lon: 113.2492,
+    lat: 23.1172,
+    labelSide: "right",
+    defaultLit: true,
+  },
+  {
+    id: "gz-shamian",
+    name: "沙面岛",
+    shortLabel: "沙面岛",
+    category: "sight",
+    district: "荔湾区",
+    day: 1,
+    timeHint: "第 1 天 下午",
+    address: "广州市荔湾区沙面南街一带",
+    hoursNote: "街区免费全天开放",
+    summary: "珠江白鹅潭畔的榕树小岛，遮荫足、步道平整，保留大片历史洋楼建筑，午后散步不累腿。",
+    tags: ["遮荫", "平路", "拍照"],
+    lon: 113.2436,
+    lat: 23.1048,
+    labelSide: "bottom",
+    defaultLit: true,
+  },
+  {
+    id: "gz-chenjiaci",
+    name: "陈家祠（广东民间工艺博物馆）",
+    shortLabel: "陈家祠",
+    category: "sight",
+    district: "荔湾区",
+    day: 1,
+    timeHint: "第 1 天 午后",
+    address: "广州市荔湾区中山七路恩龙里 34 号",
+    hoursNote: "需提前预约购票，闭馆日以官方公告为准",
+    summary: "岭南三雕两塑代表建筑，展厅集中不费脚力，适合预留 1.5 小时慢慢看细节。",
+    tags: ["岭南建筑", "室内", "需预约"],
+    lon: 113.2455,
+    lat: 23.1292,
+    labelSide: "top",
+    defaultLit: false,
+  },
+  {
+    id: "gz-huishijia",
+    name: "惠食佳（滨江西路店）",
+    shortLabel: "惠食佳",
+    category: "restaurant",
+    district: "海珠区",
+    day: 1,
+    timeHint: "第 1 天 晚餐",
+    address: "广州市海珠区滨江西路 172 号",
+    hoursNote: "参考营业 11:30–14:30、17:30–22:00（以门店为准）",
+    summary: "珠江南岸口碑老字号粤菜，啫啫煲香气足，饭点容易排队建议错峰或提前取号。",
+    tags: ["啫啫煲", "粤菜", "江边"],
+    lon: 113.2682,
+    lat: 23.1052,
+    labelSide: "bottom",
+    defaultLit: true,
+  },
+  {
+    id: "gz-beijinglu",
+    name: "北京路步行街",
+    shortLabel: "北京路",
+    category: "sight",
+    district: "越秀区",
+    day: 2,
+    timeHint: "第 2 天 上午",
+    address: "广州市越秀区北京路一带",
+    hoursNote: "步行街全天开放，商户营业时间以现场为准",
+    summary: "保留千年古道玻璃遗址与大佛寺周边商圈，甜品糖水与小吃密集，雨天也能在骑楼下走。",
+    tags: ["骑楼", "糖水", "雨天友好"],
+    lon: 113.2692,
+    lat: 23.1258,
+    labelSide: "top",
+    defaultLit: false,
+  },
+  {
+    id: "gz-dongshankou",
+    name: "东山口历史文化街区",
+    shortLabel: "东山口",
+    category: "sight",
+    district: "越秀区",
+    day: 2,
+    timeHint: "第 2 天 下午",
+    address: "广州市越秀区恤孤院路、庙前西街一带",
+    hoursNote: "街区全天开放，小店多在午后营业",
+    summary: "红砖小洋楼与树荫街巷交错，聚集了不少独立咖啡馆与展厅，走累了随时能坐下歇脚。",
+    tags: ["老洋房", "歇脚", "咖啡"],
+    lon: 113.2968,
+    lat: 23.1225,
+    labelSide: "top",
+    defaultLit: false,
+  },
+  {
+    id: "gz-bingsheng",
+    name: "炳胜品味（珠江新城店）",
+    shortLabel: "炳胜品味",
+    category: "restaurant",
+    district: "天河区",
+    day: 2,
+    timeHint: "第 2 天 晚餐",
+    address: "广州市天河区珠江新城冼村路 2 号",
+    hoursNote: "参考营业 11:00–15:00、17:00–22:00（以门店为准）",
+    summary: "经典广府聚餐餐厅，菠萝包与叉烧很受欢迎，步行可达花城广场与海心沙。",
+    tags: ["粤菜", "适合聚餐"],
+    lon: 113.321,
+    lat: 23.1228,
+    labelSide: "top",
+    defaultLit: false,
+  },
+  {
+    id: "gz-cantontower",
+    name: "广州塔 · 海心沙珠江畔",
+    shortLabel: "广州塔",
+    category: "sight",
+    district: "海珠区",
+    day: 2,
+    timeHint: "第 2 天 傍晚",
+    address: "广州市海珠区阅江西路 222 号 / 天河区海心沙亚运公园",
+    hoursNote: "沿江步道免费开放，登塔与游船需提前购票",
+    summary: "傍晚蓝调时刻在海心沙或海心桥看对岸广州塔亮灯，吹江风拍全员大合照很出片。",
+    tags: ["夜景", "合照机位", "沿江散步"],
+    lon: 113.3245,
+    lat: 23.1066,
+    labelSide: "bottom",
+    defaultLit: true,
+  },
+];
+
+export const DEFAULT_LIT_GUANGZHOU_IDS: string[] = GUANGZHOU_DEMO_SPOTS.filter(
+  (s) => s.defaultLit
+).map((s) => s.id);
+
+export const ALL_DEMO_SPOTS: DemoFootprintSpot[] = [
+  ...NANJING_DEMO_SPOTS,
+  ...GUANGZHOU_DEMO_SPOTS,
+];
+
+export const DEFAULT_LIT_DEMO_IDS: string[] = [
+  ...DEFAULT_LIT_NANJING_IDS,
+  ...DEFAULT_LIT_GUANGZHOU_IDS,
+];
+
+export const VALID_DEMO_SPOT_IDS = new Set<string>(
+  ALL_DEMO_SPOTS.map((s) => s.id)
+);
+
+export type DemoCityId = "nanjing" | "guangzhou";
+
+export interface DemoGroupPhoto {
+  id: string;
+  cityId: DemoCityId;
+  cityName: string;
+  spotId: string;
+  title: string;
+  caption: string;
+  dateLabel: string;
+  src: string;
+}
+
+/** 足迹页预置 AI 生成好友合照（均明确标注「AI 示例合照」，不冒充真实用户私密照片） */
+export const DEMO_GROUP_PHOTOS: DemoGroupPhoto[] = [
+  {
+    id: "grp-nj-laomendong",
+    cityId: "nanjing",
+    cityName: "南京",
+    spotId: "nj-laomendong",
+    title: "老门东 · 城墙老巷傍晚大合照",
+    caption: "5 人同行，趁亮灯前在青砖老巷和银杏树下拍的全员留念。",
+    dateLabel: "2026-11-15",
+    src: "/demo-photos/nj-laomendong.webp",
+  },
+  {
+    id: "grp-nj-xuanwuhu",
+    cityId: "nanjing",
+    cityName: "南京",
+    spotId: "nj-xuanwuhu",
+    title: "玄武湖 · 环湖城墙晴日合照",
+    caption: "第 2 天上午沿着湖边平路慢走，远眺紫金山顺手来了一张。",
+    dateLabel: "2026-11-16",
+    src: "/demo-photos/nj-xuanwu.webp",
+  },
+  {
+    id: "grp-gz-canton",
+    cityId: "guangzhou",
+    cityName: "广州",
+    spotId: "gz-cantontower",
+    title: "海心沙 · 珠江畔广州塔大合照",
+    caption: "一群人傍晚吹着江风等对岸广州塔亮灯，蓝调时刻拍下收尾合照。",
+    dateLabel: "2026-10-20",
+    src: "/demo-photos/gz-canton.webp",
+  },
+  {
+    id: "grp-gz-dimsum",
+    cityId: "guangzhou",
+    cityName: "广州",
+    spotId: "gz-taotaoju",
+    title: "西关老茶楼 · 早茶拼桌合影",
+    caption: "睡醒集合喝早茶，虾饺烧卖肠粉点满一桌，分着吃最舒服。",
+    dateLabel: "2026-10-19",
+    src: "/demo-photos/gz-dimsum.webp",
+  },
+];
+
+/** 广州主城地图自然地标参考轮廓（用于增强空间辨识度，非精确测绘图） */
+export const GUANGZHOU_WATER_AND_HILL = {
+  pearlRiverMain: [
+    [113.214, 23.112],
+    [113.232, 23.105],
+    [113.246, 23.102],
+    [113.262, 23.11],
+    [113.284, 23.111],
+    [113.306, 23.109],
+    [113.326, 23.111],
+    [113.344, 23.108],
+    [113.356, 23.106],
+  ] as Array<[number, number]>,
+  pearlRiverWestBranch: [
+    [113.232, 23.105],
+    [113.241, 23.092],
+    [113.249, 23.079],
+  ] as Array<[number, number]>,
+  yuexiuPark: [
+    [113.258, 23.144],
+    [113.268, 23.148],
+    [113.276, 23.144],
+    [113.274, 23.136],
+    [113.262, 23.135],
+    [113.257, 23.139],
+  ] as Array<[number, number]>,
+  ershaIsland: [
+    [113.298, 23.112],
+    [113.308, 23.114],
+    [113.318, 23.112],
+    [113.315, 23.108],
+    [113.302, 23.108],
+  ] as Array<[number, number]>,
+};
 
 /** 南京主城地图自然地标参考轮廓（用于增强空间辨识度，非精确测绘图） */
 export const NANJING_WATER_AND_HILL = {

@@ -86,6 +86,14 @@ export function saveTrip(trip: Trip): Trip {
   return trip;
 }
 
+export function deleteTripById(id: string): boolean {
+  const trips = readAllTrips();
+  if (!trips[id]) return false;
+  delete trips[id];
+  writeAllTrips(trips);
+  return true;
+}
+
 /**
  * 正式多人协作小队建队：
  * - 只先占发起人自己的 1 个名额，其余 (expectedCount - 1) 个名额真正留空，等朋友点邀请链接输入称呼与口令加入才占位！

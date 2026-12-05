@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { Info, Play, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, Heart, Info, Minus, Play, Sparkles, Volume2, VolumeX } from "lucide-react";
 import {
   useFoxCompanion,
   type FoxStageMode,
@@ -17,12 +18,87 @@ import {
 
 const FOX_BOX_SIZE = 172;
 const BUTTON_FOX_SIZE = 92;
+const FOX_MINIMIZED_STORAGE_KEY = "synctrip_fox_minimized";
 
 const POKE_LINES = [
-  "我在。想商量哪一段？",
-  "想换个走法吗？",
-  "哪一站最想留？可以先从那儿排。",
+  "我在。想商量哪一段，或者点下面拿一句现成话术。",
+  "不用硬撑着赶路，想歇会儿随时叫我。",
+  "今天步调挺稳的，记得顺路喝口水。",
+  "哪一站最想留？先保住大家最期待的那段就好。",
 ];
+
+const PAT_LINES = [
+  "在呢，慢慢逛，不用赶特种兵。",
+  "放心，私密底线我替你们捂得严严实实。",
+  "出门玩开心最重要，有分歧我来帮大家端水。",
+  "收到摸摸头，继续陪你们走下一站。",
+];
+
+interface QuickCompanionChip {
+  id: string;
+  label: string;
+  phrase: string;
+  mood: "welcome" | "care";
+}
+
+function getContextChips(pathname: string): QuickCompanionChip[] {
+  if (pathname.startsWith("/map") || pathname.startsWith("/trip/")) {
+    return [
+      {
+        id: "rest",
+        label: "休息台阶",
+        phrase:
+          "前面看着有家挺舒服的小店，要不要进去喝口水歇 20 分钟再接着逛？",
+        mood: "care",
+      },
+      {
+        id: "split",
+        label: "分头汇合",
+        phrase:
+          "接下来一小时大家想看的有点不一样，要不各自慢慢逛，饭点在餐厅准点汇合？",
+        mood: "welcome",
+      },
+      {
+        id: "praise",
+        label: "夸夸领队",
+        phrase: "今天路线排得好顺，没怎么绕远路，辛苦提前做攻略啦。",
+        mood: "welcome",
+      },
+    ];
+  }
+  if (pathname.startsWith("/start") || pathname.startsWith("/trips")) {
+    return [
+      {
+        id: "nudge",
+        label: "催填问卷",
+        phrase:
+          "发你个 2 分钟小问卷，预算和忌口只有小助手能看到，填完就能出咱们这趟的路线啦。",
+        mood: "welcome",
+      },
+      {
+        id: "ease",
+        label: "打消顾虑",
+        phrase:
+          "这次不用赶特种兵，不想走太多路或有忌口直接私下填在树洞里就好。",
+        mood: "care",
+      },
+    ];
+  }
+  return [
+    {
+      id: "moment",
+      label: "发圈短句",
+      phrase: "和同频的朋友慢慢逛了两三天，没赶特种兵，吃得开心也走得舒服。",
+      mood: "welcome",
+    },
+    {
+      id: "next",
+      label: "约下一趟",
+      phrase: "这趟玩得挺合拍的，下次有空再一起挑个近一点的城市慢逛。",
+      mood: "care",
+    },
+  ];
+}
 
 interface RectSnapshot {
   left: number;
@@ -56,6 +132,7 @@ function readRect(el: HTMLElement | null): RectSnapshot | null {
  * 2. 对话框绝不干贴原地：转场期间同步收起，落位后紧贴小狐狸弹出，且边缘带精准指向小狐狸脑袋的漫画尖角箭头
  */
 export function LiveSnowFoxStage() {
+  const pathname = usePathname() || "/";
   const {
     mood,
     stageMode,
@@ -76,6 +153,7 @@ export function LiveSnowFoxStage() {
   } = useFoxCompanion();
 
   const [mounted, setMounted] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const [hasRive, setHasRive] = useState(false);
   const [viewport, setViewport] = useState({ w: 1200, h: 800 });
 
@@ -97,6 +175,17 @@ export function LiveSnowFoxStage() {
   const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
   const [waveTriggerSeq, setWaveTriggerSeq] = useState(0);
   const [showVoiceHint, setShowVoiceHint] = useState(false);
+  const [showQuickBar, setShowQuickBar] = useState(false);
+  const [patIdx, setPatIdx] = useState(0);
+  const [copyablePhrase, setCopyablePhrase] = useState<string | null>(null);
+  const [copiedPhrase, setCopiedPhrase] = useState(false);
+
+  const contextChips = useMemo(() => getContextChips(pathname), [pathname]);
+
+  useEffect(() => {
+    setCopyablePhrase(null);
+    setCopiedPhrase(false);
+  }, [pathname]);
 
   const posRef = useRef(pos);
   posRef.current = pos;
@@ -111,15 +200,22 @@ export function LiveSnowFoxStage() {
   const exitTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
 
-  // 初始化视口 + Rive 检测
+  // 初始化视口 + Rive 检测 + 恢复收起状态
   useEffect(() => {
     setMounted(true);
+    try {
+      if (window.sessionStorage.getItem(FOX_MINIMIZED_STORAGE_KEY) === "1") {
+        setMinimized(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     setViewport({ w: vw, h: vh });
     const init = {
-      x: Math.max(88, vw - 110),
-      y: Math.max(180, vh - 120),
+      x: Math.max(88, vw - 102),
+      y: Math.max(180, vh - 196),
     };
     posRef.current = init;
     setPos(init);
@@ -136,7 +232,7 @@ export function LiveSnowFoxStage() {
       setViewport({ w: nvw, h: nvh });
       const clamped = {
         x: Math.min(nvw - 76, Math.max(76, posRef.current.x)),
-        y: Math.min(nvh - 80, Math.max(140, posRef.current.y)),
+        y: Math.min(nvh - 184, Math.max(140, posRef.current.y)),
       };
       posRef.current = clamped;
       setPos(clamped);
@@ -301,7 +397,10 @@ export function LiveSnowFoxStage() {
   useEffect(() => {
     if (!targetPoint || targetPoint.seq === lastSeqRef.current) return;
     lastSeqRef.current = targetPoint.seq;
-    targetRef.current = { x: targetPoint.x, y: targetPoint.y };
+    targetRef.current = {
+      x: targetPoint.x,
+      y: Math.min(window.innerHeight - 188, Math.max(140, targetPoint.y)),
+    };
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -364,15 +463,88 @@ export function LiveSnowFoxStage() {
       return;
     }
     setWaveTriggerSeq((s) => s + 1);
+    setCopyablePhrase(null);
+    setShowQuickBar((v) => !v);
     const line = POKE_LINES[Math.floor(Math.random() * POKE_LINES.length)];
-    say(line, "welcome", { speak: true, stageMode: "floating" });
+    say(line, "welcome", {
+      speak: false,
+      stageMode: shownModeRef.current,
+      anchorEl: shownAnchorRef.current,
+    });
+  }
+
+  function handlePatFox() {
+    setWaveTriggerSeq((s) => s + 1);
+    setCopyablePhrase(null);
+    const nextLine = PAT_LINES[patIdx % PAT_LINES.length];
+    setPatIdx((n) => n + 1);
+    say(nextLine, "care", {
+      speak: false,
+      stageMode: shownModeRef.current,
+      anchorEl: shownAnchorRef.current,
+    });
+  }
+
+  function handlePickChip(chip: QuickCompanionChip) {
+    setWaveTriggerSeq((s) => s + 1);
+    setCopyablePhrase(chip.phrase);
+    setCopiedPhrase(false);
+    say(`“${chip.phrase}”`, chip.mood, {
+      speak: false,
+      holdMs: null,
+      stageMode: shownModeRef.current,
+      anchorEl: shownAnchorRef.current,
+    });
+  }
+
+  async function handleCopyPhrase() {
+    if (!copyablePhrase) return;
+    try {
+      await navigator.clipboard.writeText(copyablePhrase);
+      setCopiedPhrase(true);
+      window.setTimeout(() => setCopiedPhrase(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  function setFoxMinimized(next: boolean) {
+    setMinimized(next);
+    try {
+      window.sessionStorage.setItem(FOX_MINIMIZED_STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
   }
 
   if (!mounted) return null;
 
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        onClick={() => setFoxMinimized(false)}
+        title="展开知伴小雪狐"
+        aria-label="展开知伴小雪狐"
+        className="fixed right-3 bottom-24 z-[1050] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[#D8CEBC] bg-[#FFFDF8]/95 p-1 shadow-[0_8px_22px_rgba(26,57,50,0.16)] backdrop-blur-md transition hover:scale-105 hover:border-[#244D43]/50"
+      >
+        <img
+          src="/mascot/v7-poses/01_welcome.png"
+          alt="知伴小雪狐"
+          className="h-full w-full rounded-full object-cover object-top"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full bg-[#2E7D6F] ring-2 ring-[#FFFDF8]"
+        />
+      </button>
+    );
+  }
+
   const vw = viewport.w;
   const vh = viewport.h;
-  const bubbleWidth = 264;
+  const topPerchSize = vw < 540 ? 118 : 166;
+  let bubbleWidth = Math.min(vw >= 640 ? 286 : 268, Math.max(216, vw - 28));
   const isExiting = phase === "exiting";
 
   // 确定当前有效渲染模式（窄屏防裁切自动降级）
@@ -404,9 +576,11 @@ export function LiveSnowFoxStage() {
     : 280;
 
   const topPerchCenterX = liveRect
-    ? liveRect.width > 380
-      ? liveRect.right - 122
-      : liveRect.left + liveRect.width * 0.5
+    ? vw < 540
+      ? Math.min(vw - topPerchSize * 0.5 - 4, liveRect.right - topPerchSize * 0.54)
+      : liveRect.width > 380
+        ? liveRect.right - 122
+        : liveRect.left + liveRect.width * 0.5
     : vw / 2;
 
   const ropeAnchorX = liveRect
@@ -447,20 +621,25 @@ export function LiveSnowFoxStage() {
     bubbleTop = Math.max(12, sidePeekCenterY - 204);
     pointerSide = "bottom";
   } else if (effectiveMode === "top_perch" && liveRect) {
+    const foxHalf = topPerchSize * 0.5;
     foxHeadX = topPerchCenterX;
-    foxHeadY = liveRect.top - 48;
-    // 紧挨顶部趴边小狐狸右侧（宽屏）或左侧，尖角横向直指小狐狸脑袋！
-    if (topPerchCenterX + 86 + bubbleWidth + 12 <= vw) {
-      bubbleLeft = topPerchCenterX + 82;
+    foxHeadY = liveRect.top - Math.round(topPerchSize * 0.28);
+    // 紧挨顶部趴边小狐狸右侧（宽屏）或左侧，窄屏自动收缩气泡宽度避免被帽檐/耳朵遮住收起按钮
+    if (topPerchCenterX + foxHalf + 8 + bubbleWidth + 12 <= vw) {
+      bubbleLeft = topPerchCenterX + foxHalf + 8;
       bubbleTop = Math.max(12, liveRect.top - 92);
       pointerSide = "left";
-    } else if (topPerchCenterX - 86 - bubbleWidth >= 12) {
-      bubbleLeft = topPerchCenterX - 82 - bubbleWidth;
+    } else if (topPerchCenterX - foxHalf - 10 - bubbleWidth >= 12) {
+      bubbleLeft = topPerchCenterX - foxHalf - 10 - bubbleWidth;
       bubbleTop = Math.max(12, liveRect.top - 92);
       pointerSide = "right";
     } else {
-      bubbleLeft = Math.max(12, Math.min(vw - bubbleWidth - 12, liveRect.left + 8));
-      bubbleTop = Math.max(10, liveRect.top - 110);
+      bubbleLeft = 10;
+      bubbleWidth = Math.max(
+        186,
+        Math.min(282, Math.floor(topPerchCenterX - foxHalf - 12 - bubbleLeft))
+      );
+      bubbleTop = Math.max(10, liveRect.top - 88);
       pointerSide = "right";
     }
   } else if (effectiveMode === "button_sit" && liveRect) {
@@ -604,14 +783,19 @@ export function LiveSnowFoxStage() {
                 />
               </svg>
             </span>
-            <span className="text-[11.5px] font-bold tracking-tight text-[#3A2E25]">
+            <span className="shrink-0 whitespace-nowrap text-[11.5px] font-bold tracking-tight text-[#3A2E25]">
               知伴
             </span>
-            <span
-              className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold leading-none ${statusBadge.bg} ${statusBadge.text}`}
-            >
-              {statusBadge.label}
-            </span>
+            {bubbleWidth >= 278 &&
+              (mood === "privacy" ||
+                mood === "guard" ||
+                (!canReplay && voiceConfigured)) && (
+                <span
+                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold leading-none ${statusBadge.bg} ${statusBadge.text}`}
+                >
+                  {statusBadge.label}
+                </span>
+              )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
@@ -658,12 +842,81 @@ export function LiveSnowFoxStage() {
                 <VolumeX className="h-3 w-3 text-[#B5472E]" />
               )}
             </button>
+            {mood !== "guard" && mood !== "privacy" && (
+              <button
+                type="button"
+                onClick={() => setShowQuickBar((v) => !v)}
+                aria-expanded={showQuickBar}
+                title="和知伴轻量互动或获取高情商话术"
+                className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9.5px] font-semibold cursor-pointer transition ${
+                  showQuickBar
+                    ? "border-[#244D43] bg-[#244D43] text-white"
+                    : "border-[#CFE0D7] bg-[#ECF5F0] text-[#1E5648] hover:bg-[#DFEEE6]"
+                }`}
+              >
+                <Sparkles className="h-2.5 w-2.5" />
+                互动
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFoxMinimized(true)}
+              title="收起知伴"
+              aria-label="收起知伴"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-[#E2D6C0] bg-[#FAF4E8] px-1.5 py-0.5 text-[9.5px] font-medium text-[#6D5C4B] hover:bg-[#EFE6D6] hover:text-[#2F251D] cursor-pointer transition"
+            >
+              <Minus className="h-2.5 w-2.5" />
+              收起
+            </button>
           </div>
         </div>
 
-        <p className="relative z-10 text-[12px] leading-[1.6] text-[#3A2E25] line-clamp-3 pr-1">
+        <p className="relative z-10 text-[12px] leading-[1.6] text-[#3A2E25] line-clamp-4 pr-1">
           {text}
         </p>
+
+        {copyablePhrase && mood !== "guard" && mood !== "privacy" && (
+          <div className="relative z-10 mt-1.5 flex items-center justify-between gap-2">
+            <span className="text-[10px] text-[#7D6C5B]">
+              可直接发群里的现成话术
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopyPhrase()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D4E0D8] bg-[#EEF6F2] px-2 py-0.5 text-[10px] font-semibold text-[#1E5446] transition hover:bg-[#DFF0E8]"
+            >
+              {copiedPhrase ? (
+                <Check className="h-2.5 w-2.5" />
+              ) : (
+                <Copy className="h-2.5 w-2.5" />
+              )}
+              {copiedPhrase ? "已复制" : "复制话术"}
+            </button>
+          </div>
+        )}
+
+        {showQuickBar && mood !== "guard" && mood !== "privacy" && (
+          <div className="relative z-10 mt-2 flex flex-wrap items-center gap-1 border-t border-dashed border-[#E6DAC5] pt-2">
+            <button
+              type="button"
+              onClick={handlePatFox}
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#F0D3C4] bg-[#FDF1EA] px-2 py-0.5 text-[10px] font-medium text-[#A8492C] transition hover:bg-[#F9E3D7]"
+            >
+              <Heart className="h-2.5 w-2.5" />
+              摸摸头
+            </button>
+            {contextChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => handlePickChip(chip)}
+                className="cursor-pointer rounded-full border border-[#DFD5C2] bg-white px-2 py-0.5 text-[10px] font-medium text-[#3C4B44] transition hover:border-[#244D43]/40 hover:bg-[#EEF6F2] hover:text-[#1E4F42]"
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 右下角极轻巧的手账小闪星装饰 */}
         <svg
@@ -718,6 +971,7 @@ export function LiveSnowFoxStage() {
           key={`perch-${mountSeq}`}
           centerX={topPerchCenterX}
           cardTop={liveRect.top}
+          size={topPerchSize}
           eyeOffset={eyeOffset}
           privacy={mood === "privacy"}
           exiting={isExiting}
@@ -810,6 +1064,18 @@ export function LiveSnowFoxStage() {
           }}
           className="pointer-events-auto absolute z-10 flex items-center justify-center cursor-pointer"
         >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFoxMinimized(true);
+            }}
+            title="缩小知伴"
+            aria-label="缩小知伴"
+            className="absolute top-2 right-2 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[#DED4C2] bg-[#FFFDF8]/92 text-[#6D5C4B] shadow-xs backdrop-blur-xs transition hover:bg-[#EFE6D6] hover:text-[#2F251D]"
+          >
+            <Minus className="h-3 w-3" />
+          </button>
           {hasRive ? (
             <RiveMascotCanvas
               mood={mood}

@@ -51,7 +51,12 @@ export function RouteRibbon({
         try {
           const r = await fetch(`/api/trips/${trip.id}/atlas`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              ...(trip.mode === "demo"
+                ? { "x-member-id": trip.actorMemberId }
+                : {}),
+            },
             body: JSON.stringify({
               action: "journey",
               plan: plan.id,

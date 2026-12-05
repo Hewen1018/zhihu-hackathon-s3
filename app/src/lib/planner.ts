@@ -1,3 +1,4 @@
+import { adaptHangzhouDaysToHotel } from "./hangzhouLodging";
 import { fillCityStops, placeWishes, resolveWishes } from "./travelLookup";
 import { sanitizeGroupMessage } from "./privacy";
 import {
@@ -629,11 +630,13 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
 
   const budgetCheck = checkBudgetScopeClarity(allInputs);
   const isHangzhou = trip.city.includes("杭州");
+  // 严格只把真实知乎条目传给 zhihuItems，绝不把 Open-Meteo 天气预报标成“参考知乎社区经验”
+  const zhihuOnlyEvidence = evidence.filter((e) => e.sourceType === "zhihu");
 
   const splitDays = isHangzhou
     ? buildHangzhouDays({
         daysCount: trip.days,
-        zhihuItems: evidence,
+        zhihuItems: zhihuOnlyEvidence,
         strategy: "split_regroup",
         strictestWalk,
         allInputs,
@@ -641,7 +644,7 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
     : buildGenericCityDays({
         city: trip.city,
         daysCount: trip.days,
-        zhihuItems: evidence,
+        zhihuItems: zhihuOnlyEvidence,
         strategy: "split_regroup",
         strictestWalk,
       });
@@ -649,7 +652,7 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
   const slowDays = isHangzhou
     ? buildHangzhouDays({
         daysCount: trip.days,
-        zhihuItems: evidence,
+        zhihuItems: zhihuOnlyEvidence,
         strategy: "slow_together",
         strictestWalk,
         allInputs,
@@ -657,10 +660,37 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
     : buildGenericCityDays({
         city: trip.city,
         daysCount: trip.days,
-        zhihuItems: evidence,
+        zhihuItems: zhihuOnlyEvidence,
         strategy: "slow_together",
         strictestWalk,
       });
+
+  const wantsNoodles = /片儿川|面/.test(
+    allInputs
+      .flatMap((i) => [i.wish, ...(i.foods ?? [])])
+      .filter(Boolean)
+      .join(" ")
+  );
+  const preferNoDetourMeal =
+    allInputs.some((i) => i.detour === "on_the_way") &&
+    !allInputs.some((i) => i.detour === "dedicated");
+
+  const splitAdapted = isHangzhou
+    ? adaptHangzhouDaysToHotel(splitDays, trip.lodging, {
+        wantsNoodles,
+        preferNoDetourMeal,
+      })
+    : { days: splitDays, adaptationNote: null };
+  const slowAdapted = isHangzhou
+    ? adaptHangzhouDaysToHotel(slowDays, trip.lodging, {
+        wantsNoodles,
+        preferNoDetourMeal,
+      })
+    : { days: slowDays, adaptationNote: null };
+
+  splitDays.splice(0, splitDays.length, ...splitAdapted.days);
+  slowDays.splice(0, slowDays.length, ...slowAdapted.days);
+  const hotelAdaptationNote = splitAdapted.adaptationNote || slowAdapted.adaptationNote;
 
   const resolvedWishes = await resolveWishes(trip.city, allInputs);
   placeWishes(splitDays, allInputs, resolvedWishes);
@@ -712,6 +742,9 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
     budgetNote: budgetCheck.note,
   });
   for (const plan of [splitOption, slowOption]) {
+    if (hotelAdaptationNote) {
+      plan.fitSummary = `${plan.fitSummary} ${hotelAdaptationNote}`;
+    }
     const summary=plan.practicalSummary;
     if (summary) summary.wishNotes=Object.fromEntries((summary.pendingWishes ?? []).map(name=>[
       name,resolvedWishes.has(name) ? "已有地点资料，本版没有能兼顾集合与休息的合适时段。" : "还没确认具体地点或供应这道菜的店，暂留备选。"

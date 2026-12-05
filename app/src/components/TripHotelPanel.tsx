@@ -11,12 +11,12 @@ import {
   Footprints,
   MapPin,
   Navigation,
+  RefreshCw,
   Sparkles,
   TrainFront,
 } from "lucide-react";
+import { HotelSearchPicker } from "./HotelSearchPicker";
 import {
-  HANGZHOU_HOTELS,
-  HANGZHOU_STAY_ZONES,
   buildAmapUrl,
   buildCtripHotelUrl,
   estimateHangzhouTransit,
@@ -33,6 +33,8 @@ import type { PlanOption, PublicTripView, TransitMode, TripLodging } from "@/lib
 interface TripHotelPanelProps {
   trip: PublicTripView;
   onUpdateLodging: (patch: Partial<TripLodging>) => Promise<void> | void;
+  onReplanForHotel?: () => Promise<void> | void;
+  replanBusy?: boolean;
   defaultPlanId?: string | null;
 }
 
@@ -129,6 +131,8 @@ const XIXI_COORDS: Array<[number, number]> = [
 export function TripHotelPanel({
   trip,
   onUpdateLodging,
+  onReplanForHotel,
+  replanBusy = false,
   defaultPlanId,
 }: TripHotelPanelProps) {
   const isHz = isHangzhouCity(trip.city);
@@ -850,36 +854,23 @@ export function TripHotelPanel({
               {lodging.status === "booked" ? (
                 <>
                   <label className="block font-semibold text-[#242B28]">
-                    已预订的{trip.city}酒店 / 所在片区
+                    已预订的{trip.city}酒店（可直接输入搜索或填写）
                   </label>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      type="text"
-                      maxLength={48}
-                      value={customNameDraft}
-                      onChange={(e) => setCustomNameDraft(e.target.value)}
-                      onBlur={() =>
-                        void onUpdateLodging({
-                          hotelId: "custom",
-                          hotelName: customNameDraft.trim(),
-                        })
-                      }
-                      placeholder={`例如：${trip.city}市中心地铁口附近 / 酒店全称`}
-                      className="min-w-0 flex-1 rounded-xl border border-[#E5DFD3] bg-white px-3 py-2 text-xs text-[#242B28] focus:border-[#2E7D6F] focus:outline-none"
-                    />
-                    <a
-                      href={buildAmapUrl(
-                        trip.city,
-                        customNameDraft.trim() || `${trip.city}地铁`
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#2E7D6F] px-3.5 py-2 text-xs font-semibold text-white"
-                    >
-                      高德查实时交通
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
+                  <HotelSearchPicker
+                    compact
+                    city={trip.city}
+                    hotelId={lodging.hotelId}
+                    hotelName={lodging.hotelName}
+                    zoneId={lodging.zoneId}
+                    onChange={(next) => {
+                      setCustomNameDraft(next.hotelName);
+                      void onUpdateLodging({
+                        hotelId: next.hotelId,
+                        hotelName: next.hotelName,
+                        zoneId: next.zoneId,
+                      });
+                    }}
+                  />
                   <p className="text-[11px] text-[#6A756E]">
                     当前内置的精细地铁/出租车票价估算仅覆盖演示城市杭州；{trip.city}的实时车费与耗时请直接点上方高德地图核对，避免编造不准的数字。
                   </p>
@@ -917,58 +908,47 @@ export function TripHotelPanel({
           {/* ==================== 杭州 · 分支 A：已订好酒店 ==================== */}
           {isHz && lodging.status === "booked" && anchor && (
             <div className="space-y-3.5 border-t border-[#EFE9DC] pt-3.5">
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <label className="block text-xs font-semibold text-[#242B28]">
-                  选择或更换你预订的杭州酒店
+                  选择、搜索或自己填写你预订的杭州酒店
                 </label>
-                <select
-                  aria-label="选择已预订的杭州酒店"
-                  value={lodging.hotelId ?? "hz-ht-hubin"}
-                  onChange={(e) =>
-                    void onUpdateLodging({ hotelId: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#D9D2C3] bg-[#FAF8F4] px-3 py-2 text-xs text-[#242B28] sm:text-sm focus:border-[#8F5D19] focus:bg-white focus:outline-none"
-                >
-                  {HANGZHOU_HOTELS.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.name}（{h.zone} · 参考 ¥{h.priceMin}–¥{h.priceMax}/晚）
-                    </option>
-                  ))}
-                  <option value="custom">其他酒店（自己填写名称和片区）</option>
-                </select>
+                <HotelSearchPicker
+                  city={trip.city}
+                  hotelId={lodging.hotelId}
+                  hotelName={lodging.hotelName}
+                  zoneId={lodging.zoneId}
+                  onChange={(next) => {
+                    setCustomNameDraft(next.hotelName);
+                    void onUpdateLodging({
+                      hotelId: next.hotelId,
+                      hotelName: next.hotelName,
+                      zoneId: next.zoneId,
+                    });
+                  }}
+                />
 
-                {lodging.hotelId === "custom" && (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      maxLength={48}
-                      value={customNameDraft}
-                      onChange={(e) => setCustomNameDraft(e.target.value)}
-                      onBlur={() =>
-                        void onUpdateLodging({
-                          hotelName: customNameDraft.trim(),
-                        })
-                      }
-                      placeholder="输入酒店名，如：如家西湖店"
-                      className="rounded-xl border border-[#D9D2C3] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
-                    />
-                    <select
-                      aria-label="选择杭州酒店所在片区"
-                      value={lodging.zoneId ?? "hz-zone-hubin"}
-                      onChange={(e) =>
-                        void onUpdateLodging({
-                          zoneId: e.target.value,
-                          hotelName: customNameDraft.trim(),
-                        })
-                      }
-                      className="rounded-xl border border-[#D9D2C3] bg-white px-3 py-2 text-xs focus:border-[#8F5D19] focus:outline-none"
+                {onReplanForHotel && trip.plans.length > 0 && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
+                      trip.needsRecheck
+                        ? "border-[#E0A96D] bg-[#FFF6E8] text-[#6E4410]"
+                        : "border-[#D7E3DC] bg-[#F2F8F4] text-[#2B4E43]"
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 text-[11px] leading-relaxed">
+                      {trip.needsRecheck
+                        ? `酒店已更新为「${anchor.shortLabel}」，点右侧按钮即可按住处片区重排每天顺序并换上附近真实餐厅。`
+                        : `想让行程顺序与午餐贴着「${anchor.shortLabel}」排？可一键按酒店片区刷新方案。`}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={replanBusy}
+                      onClick={() => void onReplanForHotel()}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#2E7D6F] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#236358] disabled:opacity-50"
                     >
-                      {HANGZHOU_STAY_ZONES.map((z) => (
-                        <option key={z.id} value={z.id}>
-                          片区：{z.label}
-                        </option>
-                      ))}
-                    </select>
+                      <RefreshCw size={12} className={replanBusy ? "animate-spin" : ""} />
+                      {replanBusy ? "重排中…" : "按酒店重排路线与餐厅"}
+                    </button>
                   </div>
                 )}
 
