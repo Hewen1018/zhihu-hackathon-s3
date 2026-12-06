@@ -2,15 +2,12 @@ FROM node:20-slim
 
 WORKDIR /app
 
-ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV PORT=3000
-ENV HOSTNAME=0.0.0.0
 
-# 1. Install dependencies using China npmmirror for fast & reliable builds in Tencent CloudBase
+# 1. Install full dependencies (explicitly include devDependencies like typescript & tailwindcss for next build)
 COPY package.json package-lock.json ./
 RUN npm config set registry https://registry.npmmirror.com \
-  && npm ci --no-audit --no-fund
+  && npm ci --include=dev --no-audit --no-fund
 
 # 2. Copy application source & static assets
 COPY . .
@@ -18,6 +15,10 @@ COPY . .
 # 3. Build Next.js production bundle & prepare runtime data dir
 RUN npm run build \
   && mkdir -p /app/.data
+
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
 
 EXPOSE 3000
 
