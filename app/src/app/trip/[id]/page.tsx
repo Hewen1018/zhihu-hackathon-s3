@@ -20,6 +20,7 @@ import {
   History,
   KeyRound,
   List,
+  Loader2,
   Lock,
   Map as MapIcon,
   MapPin,
@@ -33,6 +34,7 @@ import {
   UserPlus,
   Users,
   Utensils,
+  X,
 } from "lucide-react";
 import { useFoxCompanion } from "@/components/FoxCompanionProvider";
 import {
@@ -144,8 +146,24 @@ export default function TripWorkspacePage() {
     message: string;
   } | null>(null);
 
-  // 共同方案交互状态（先看摘要，按需展开逐站路线明细与住宿参考）
-  const [showEvidence, setShowEvidence] = useState<boolean>(false);
+  // 共同方案交互状态（默认露出前 3 条知乎/客观依据，不把知乎生态能力埋在折叠里）
+  const [showEvidence, setShowEvidence] = useState<boolean>(true);
+  const [showAllEvidence, setShowAllEvidence] = useState<boolean>(false);
+  const [dismissedDemoGuide, setDismissedDemoGuide] = useState<boolean>(false);
+  const [refereeQuery, setRefereeQuery] = useState<string>("");
+  const [refereeLoading, setRefereeLoading] = useState<boolean>(false);
+  const [refereeResult, setRefereeResult] = useState<{
+    query: string;
+    items: Array<{
+      title: string;
+      authorName: string;
+      contentText: string;
+      url: string;
+      voteUpCount: number;
+    }>;
+    searchUrl: string;
+    note: string | null;
+  } | null>(null);
   const [showHotelDrawer, setShowHotelDrawer] = useState<boolean>(false);
   const [expandedPlanIds, setExpandedPlanIds] = useState<
     Record<string, boolean>
@@ -1632,6 +1650,66 @@ export default function TripWorkspacePage() {
               </div>
             )}
 
+            {/* 试玩房 3 步亮点指路条（防止直达方案页时评委错过“捂眼保密”与“陌生人隔离”） */}
+            {trip.mode === "demo" && !dismissedDemoGuide && !trip.finishedAt && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D4E3DB] bg-gradient-to-r from-[#EEF7F2] via-[#FAF8F2] to-[#FDF2EA] px-3.5 py-2 text-[11px] text-[#284239]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[#1D4E41]">
+                    30 秒试玩推荐看：
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSwitchTab("private");
+                      window.setTimeout(() => {
+                        privateBoxRef.current?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "center",
+                        });
+                      }, 120);
+                    }}
+                    className="cursor-pointer rounded-full border border-[#C6DDD1] bg-white/90 px-2.5 py-0.5 font-medium text-[#1E5446] transition hover:bg-[#E4F2EB]"
+                  >
+                    ① 点预算框看知伴捂眼
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchDemoActor("OUTSIDER")}
+                    className="cursor-pointer rounded-full border border-[#EBC6B8] bg-white/90 px-2.5 py-0.5 font-medium text-[#A8482B] transition hover:bg-[#FCECE5]"
+                  >
+                    ② 测陌生人隔离拦截
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!trip.activePlanId) {
+                        handleSwitchTab("plans");
+                        showNotice("先在下方拍板任一方案，即可体验旅途中温和商量。");
+                        return;
+                      }
+                      handleSwitchTab("intrip");
+                      window.setTimeout(() => {
+                        document
+                          .getElementById("replan-panel")
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }, 120);
+                    }}
+                    className="cursor-pointer rounded-full border border-[#DFD5C2] bg-white/90 px-2.5 py-0.5 font-medium text-[#5A482B] transition hover:bg-[#F5EFE3]"
+                  >
+                    ③ 试途中温和商量
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  aria-label="关闭试玩提示"
+                  onClick={() => setDismissedDemoGuide(true)}
+                  className="cursor-pointer rounded-full p-0.5 text-[#7A8680] hover:bg-white/80 hover:text-[#284239]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* 三阶段主 Tab（手机 390px 单行齐平，不再把第 3 项折成两行） */}
             <nav className="grid grid-cols-3 gap-1 rounded-[20px] border border-[#E2DACB] bg-[#F1ECE1]/90 p-1 shadow-2xs sm:gap-1.5 sm:rounded-[22px] sm:p-1.5">
               {[
@@ -2193,57 +2271,105 @@ export default function TripWorkspacePage() {
                   </div>
                 )}
 
-                {/* 天气与知乎社区实测依据折叠条 */}
-                <section className="rounded-2xl border border-[#E5DFD3] bg-white px-4 py-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#242B28]">
-                      <CloudSun className="h-4 w-4 text-[#2E7D6F]" />
-                      {trip.weatherSummary || "出发日天气暂待核实"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowEvidence(!showEvidence)}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2E7D6F] cursor-pointer"
-                    >
-                      知乎依据 ({trip.evidence.length})
-                      {showEvidence ? (
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
-                  {showEvidence && (
-                    <div className="space-y-2 border-t border-[#EFEAE0] pt-2.5 text-xs">
-                      {trip.evidence.map((ev, idx) => (
-                        <div
-                          key={`${ev.title}-${idx}`}
-                          className="rounded-xl bg-[#FAF8F4] p-2.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[#242B28]">
-                              {ev.title}
-                            </span>
-                            {ev.url && (
-                              <a
-                                href={ev.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-0.5 text-[11px] text-[#2E7D6F] underline shrink-0"
-                              >
-                                原文
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            )}
-                          </div>
-                          <p className="mt-1 text-[11px] text-[#5C6662] line-clamp-2">
-                            {ev.snippet}
-                          </p>
+                {/* 天气与知乎社区真实讨论依据（默认展开前 3 条，突出知乎理性参考价值） */}
+                {(() => {
+                  const zhihuEvCount = trip.evidence.filter(
+                    (e) => e.sourceType === "zhihu"
+                  ).length;
+                  const visibleEv = showAllEvidence
+                    ? trip.evidence
+                    : trip.evidence.slice(0, 3);
+                  return (
+                    <section className="rounded-2xl border border-[#D8E2EC] bg-gradient-to-br from-[#F4F8FC] via-[#FFFDF9] to-[#F3F8F5] px-4 py-3.5 shadow-[0_3px_14px_rgba(5,109,232,0.04)] space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#056DE8] text-[10.5px] font-bold text-white">
+                            知
+                          </span>
+                          <span className="font-bold text-[#1E312B]">
+                            知乎社区讨论与客观依据
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE4DE] bg-white/90 px-2 py-0.5 text-[10.5px] text-[#45564F]">
+                            <CloudSun className="h-3 w-3 text-[#2E7D6F]" />
+                            {trip.weatherSummary || "出发日天气暂待核实"}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
+                        <button
+                          type="button"
+                          onClick={() => setShowEvidence(!showEvidence)}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#D4DFEA] bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-[#056DE8] hover:bg-[#EEF5FD] cursor-pointer"
+                        >
+                          {zhihuEvCount > 0
+                            ? `${zhihuEvCount} 条知乎 · 共 ${trip.evidence.length} 条`
+                            : `参考依据 (${trip.evidence.length})`}
+                          {showEvidence ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-[#52605A]">
+                        用知乎真实避坑讨论与客观天气/公告做“第三方依据”，让路线取舍有据可查，不变成朋友之间“谁迁就谁”。
+                      </p>
+                      {showEvidence && trip.evidence.length > 0 && (
+                        <div className="space-y-2 border-t border-dashed border-[#DFE5EB] pt-2.5 text-xs">
+                          {visibleEv.map((ev, idx) => {
+                            const isZhihu = ev.sourceType === "zhihu";
+                            return (
+                              <div
+                                key={`${ev.title}-${idx}`}
+                                className="rounded-xl border border-[#EAE5DA] bg-white/90 p-2.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <span
+                                      className={`shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                                        isZhihu
+                                          ? "bg-[#E8F1FD] text-[#056DE8]"
+                                          : "bg-[#EBF4F0] text-[#226050]"
+                                      }`}
+                                    >
+                                      {isZhihu ? "知乎讨论" : "客观核验"}
+                                    </span>
+                                    <span className="truncate font-semibold text-[#242B28]">
+                                      {ev.title}
+                                    </span>
+                                  </div>
+                                  {ev.url && (
+                                    <a
+                                      href={ev.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#056DE8] underline"
+                                    >
+                                      原文
+                                      <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  )}
+                                </div>
+                                <p className="mt-1 line-clamp-2 text-[11px] text-[#5C6662]">
+                                  {ev.snippet}
+                                </p>
+                              </div>
+                            );
+                          })}
+                          {trip.evidence.length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAllEvidence((v) => !v)}
+                              className="cursor-pointer text-[11px] font-medium text-[#2E7D6F] hover:underline"
+                            >
+                              {showAllEvidence
+                                ? "只看前 3 条"
+                                : `展开其余 ${trip.evidence.length - 3} 条依据`}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })()}
 
                 {/* 仅当前本人可见的私密生效回执（其他成员接口和页面均不包含此内容） */}
                 {/* 全队公开「相处互补提示卡」（仅基于已公开的温和人格卡，绝不碰任何私密数字） */}
@@ -2812,6 +2938,143 @@ export default function TripWorkspacePage() {
                         ))}
                       </div>
                     )}
+
+                    {/* 知乎原生特色：队内有分歧时，一键调知乎真实讨论当“第三方客观裁判” */}
+                    <div className="border-t border-dashed border-[#E6DFD2] pt-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1E3B33]">
+                          <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-[#056DE8] text-[9.5px] font-bold text-white">
+                            知
+                          </span>
+                          队内意见不一？调知乎讨论当「第三方裁判」
+                        </span>
+                        <span className="text-[10px] text-[#7D8782]">
+                          看真实复盘再决定，不伤感情
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          {
+                            label: `${trip.city}避坑 / 值得绕路吗`,
+                            q: `${trip.city} 旅游 避坑 值得去吗`,
+                          },
+                          {
+                            label: `${trip.city}网红店排队值不值`,
+                            q: `${trip.city} 餐厅 排队 避坑 真实体验`,
+                          },
+                          {
+                            label: "朋友预算/体力不同怎么玩",
+                            q: "和朋友旅游 预算 体力 不同 怎么玩 不吵架",
+                          },
+                        ].map((item) => {
+                          const active = refereeQuery === item.q && refereeLoading;
+                          return (
+                            <button
+                              key={item.q}
+                              type="button"
+                              disabled={refereeLoading}
+                              onClick={async () => {
+                                setRefereeQuery(item.q);
+                                setRefereeLoading(true);
+                                try {
+                                  const r = await fetch(
+                                    `/api/community/zhihu?q=${encodeURIComponent(item.q)}`
+                                  );
+                                  if (r.ok) {
+                                    const d = (await r.json()) as {
+                                      query: string;
+                                      items?: Array<{
+                                        title: string;
+                                        authorName: string;
+                                        contentText: string;
+                                        url: string;
+                                        voteUpCount: number;
+                                      }>;
+                                      searchUrl: string;
+                                      note?: string | null;
+                                    };
+                                    setRefereeResult({
+                                      query: d.query || item.q,
+                                      items: Array.isArray(d.items) ? d.items : [],
+                                      searchUrl: d.searchUrl,
+                                      note: d.note ?? null,
+                                    });
+                                  }
+                                } catch {
+                                  showNotice("知乎讨论查询失败，请稍后重试。");
+                                } finally {
+                                  setRefereeLoading(false);
+                                }
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D4E1F2] bg-[#F2F7FE] px-2.5 py-1 text-[10.5px] font-medium text-[#0B57B7] transition hover:bg-[#E4EFFC] disabled:opacity-60"
+                            >
+                              {active && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {refereeResult && (
+                        <div className="space-y-2 rounded-2xl border border-[#D7E3F0] bg-[#F7FAFE] p-3 text-[11px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[#1B3A5C]">
+                              知乎检索：{refereeResult.query}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setRefereeResult(null)}
+                              className="cursor-pointer text-[10px] text-[#6D7B8A] hover:text-[#1B3A5C]"
+                            >
+                              收起
+                            </button>
+                          </div>
+                          {refereeResult.items.length > 0 ? (
+                            <ul className="space-y-1.5">
+                              {refereeResult.items.slice(0, 3).map((it, i) => (
+                                <li
+                                  key={`${it.url}-${i}`}
+                                  className="rounded-xl border border-[#E2EAF3] bg-white p-2"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="truncate font-semibold text-[#22303C]">
+                                      {it.title}
+                                    </span>
+                                    <a
+                                      href={it.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex shrink-0 items-center gap-0.5 text-[#056DE8] underline"
+                                    >
+                                      看原文
+                                      <ExternalLink className="h-2.5 w-2.5" />
+                                    </a>
+                                  </div>
+                                  <p className="mt-0.5 line-clamp-2 text-[#5B6874]">
+                                    {it.contentText}
+                                  </p>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-[#566471]">
+                              {refereeResult.note ||
+                                "暂未拉取到实时回答，可直接前往知乎查看站内讨论。"}
+                            </p>
+                          )}
+                          <a
+                            href={refereeResult.searchUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#056DE8] px-3 py-1 text-[10.5px] font-semibold text-white transition hover:bg-[#045AC2]"
+                          >
+                            去知乎看「{refereeResult.query.slice(0, 14)}」讨论
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
                   </section>
                 )}
               </div>

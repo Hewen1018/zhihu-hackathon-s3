@@ -140,10 +140,10 @@ export default async function TripsPage() {
                 SYNCTRIP · 我的小队
               </p>
               <h1 className="font-editorial text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[30px]">
-                同行房间与进度
+                我的同行行程
               </h1>
               <p className="max-w-md text-xs leading-relaxed text-[#526059]">
-                按创建时间从新到旧排列，仅显示当前浏览器加入的多人小队与本地试玩房；多余的旧房间可以直接清理。
+                这里收着当前浏览器加入的结伴行程与本地试玩记录，随时点进去继续商量，多余的旧记录也可以直接清理。
               </p>
             </div>
             <Link

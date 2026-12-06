@@ -156,6 +156,60 @@ export default function Cover() {
           ))}
         </section>
 
+        {/* 为什么长在知乎：与常见出行工具的互补分工 */}
+        <section
+          aria-label="为什么长在知乎"
+          className="rounded-[24px] border border-[#DCE3E8] bg-gradient-to-br from-[#F4F8FC]/95 via-[#FFFDF9] to-[#EFF6F2]/95 p-4 shadow-[0_4px_18px_rgba(30,64,56,0.04)] sm:px-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#056DE8] text-[10.5px] font-bold text-white">
+                知
+              </span>
+              <h2 className="font-editorial text-xs font-bold text-[#1D352D] sm:text-[13px]">
+                为什么长在知乎，而不是又一个普通攻略工具？
+              </h2>
+            </div>
+            <span className="text-[10.5px] text-[#64716B]">
+              从知乎讨论来 → 回知乎复盘去
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl border border-[#EAE4D8] bg-white/80 px-3 py-2">
+              <p className="text-[10.5px] font-semibold text-[#5E6863]">
+                内容种草平台
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-[#7A847F]">
+                单人找机位与打卡，越刷越容易塞成特种兵
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#EAE4D8] bg-white/80 px-3 py-2">
+              <p className="text-[10.5px] font-semibold text-[#5E6863]">
+                高德地图 · 已接入
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-[#7A847F]">
+                负责“怎么走最快”的路线、公交与打车效率
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#EAE4D8] bg-white/80 px-3 py-2">
+              <p className="text-[10.5px] font-semibold text-[#5E6863]">
+                飞猪酒店 · 已接入
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-[#7A847F]">
+                负责“住哪里划算”的房型分房与预订履约
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#BBD6CB] bg-gradient-to-br from-[#E7F4EE] to-[#EEF5FD] px-3 py-2">
+              <p className="text-[10.5px] font-bold text-[#1B4B3E]">
+                知伴 × 知乎
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-[#36564B]">
+                用知乎理性避坑讨论做第三方依据，解决“怎么不吵架”
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* 快捷入口行 */}
         <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[#3A5148]">
           <Link

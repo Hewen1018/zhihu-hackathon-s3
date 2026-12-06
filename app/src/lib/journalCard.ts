@@ -154,23 +154,34 @@ export function getDefaultSpotPhoto(
   category: JournalCardCategory
 ): string {
   const hay = `${city} ${placeName}`;
-  if (/陶陶居|早茶|虾饺|点都德|惠食佳|炳胜|粤菜/.test(hay)) {
-    return "/demo-photos/gz-food.webp";
+  // 广州专属地点与菜品（优先精确匹配，避免不同店/景点撞图）
+  if (/惠食佳|啫啫煲/.test(hay)) return "/demo-photos/gz-huishijia.webp";
+  if (/炳胜|叉烧|菠萝包/.test(hay)) return "/demo-photos/gz-bingsheng.webp";
+  if (/双皮奶|杨枝甘露|糖水/.test(hay) || (/广州/.test(city) && /甜品|歇脚/.test(hay))) {
+    return "/demo-photos/gz-dessert.webp";
   }
-  if (/大牌档|李记|鸭血|锅贴|回味|盐水鸭|金陵/.test(hay)) {
-    return "/demo-photos/nj-food.webp";
-  }
-  if (/广州塔|海心沙|珠江|沙面|永庆坊|陈家祠|北京路|东山口/.test(hay)) {
+  if (/陶陶居|早茶|虾饺|点都德/.test(hay)) return "/demo-photos/gz-food.webp";
+  if (/永庆坊|恩宁路|月亮桥/.test(hay)) return "/demo-photos/gz-yongqing.webp";
+  if (/沙面/.test(hay)) return "/demo-photos/gz-shamian.webp";
+  if (/陈家祠/.test(hay)) return "/demo-photos/gz-chenjiaci.webp";
+  if (/北京路|大佛寺/.test(hay)) return "/demo-photos/gz-beijinglu.webp";
+  if (/东山口/.test(hay)) return "/demo-photos/gz-dongshankou.webp";
+  if (/广州塔|海心沙|珠江/.test(hay)) {
     return category === "meal"
-      ? "/demo-photos/gz-food.webp"
+      ? "/demo-photos/gz-huishijia.webp"
       : "/demo-photos/gz-canton.webp";
   }
-  if (/老门东|夫子庙|秦淮/.test(hay)) {
-    return "/demo-photos/nj-laomendong.webp";
-  }
-  if (/玄武湖|博物院|先锋|鸡鸣/.test(hay)) {
-    return "/demo-photos/nj-xuanwu.webp";
-  }
+
+  // 南京专属地点与菜品（与老门东 5 人小队保持一致）
+  if (/大牌档|美龄粥|盐水鸭|金陵/.test(hay)) return "/demo-photos/nj-dapaidang-food.webp";
+  if (/鸡鸣汤包|汤包/.test(hay)) return "/demo-photos/nj-jiming.webp";
+  if (/李记|牛肉锅贴|锅贴/.test(hay)) return "/demo-photos/nj-liji.webp";
+  if (/小潘记|鸭血|回味/.test(hay)) return "/demo-photos/nj-food.webp";
+  if (/夫子庙|秦淮/.test(hay)) return "/demo-photos/nj-fuzimiao.webp";
+  if (/老门东/.test(hay)) return "/demo-photos/nj-laomendong.webp";
+  if (/玄武湖/.test(hay)) return "/demo-photos/nj-xuanwu-group.webp";
+  if (/先锋书店|先锋/.test(hay)) return "/demo-photos/nj-xianfeng.webp";
+  if (/南京博物院|南博/.test(hay)) return "/demo-photos/nj-njbwy.webp";
   if (/哈尔滨|中央大街|索菲亚/.test(hay)) {
     return "/demo-photos/hrb-snow.webp";
   }

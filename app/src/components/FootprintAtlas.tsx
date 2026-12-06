@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -23,11 +23,17 @@ import {
   RotateCcw,
   Sparkles,
   Stamp,
+  Star,
   Utensils,
   X,
 } from "lucide-react";
 import { JournalCardMaker } from "@/components/JournalCardMaker";
 import { TravelStickerJournal } from "@/components/TravelStickerJournal";
+import {
+  getDefaultSpotPhoto,
+  resolveJournalPhotoUrl,
+  type JournalCardRecord,
+} from "@/lib/journalCard";
 import {
   CHINA_PROVINCES,
   CHINA_VIEWBOX,
@@ -49,6 +55,7 @@ import {
   DEFAULT_LIT_GUANGZHOU_IDS,
   DEFAULT_LIT_NANJING_IDS,
   DEMO_GROUP_PHOTOS,
+  DEMO_SPOT_PHOTOS,
   GUANGZHOU_DEMO_META,
   GUANGZHOU_DEMO_SPOTS,
   GUANGZHOU_WATER_AND_HILL,
@@ -58,7 +65,7 @@ import {
   matchCityGeo,
   type DemoCityId,
   type DemoFootprintSpot,
-  type DemoGroupPhoto,
+  type DemoSpotPhoto,
 } from "@/lib/historyDemo";
 import { StopAlbum } from "./StopAlbum";
 
@@ -224,6 +231,61 @@ function computeCityStats(
   return { total, lit, sightTotal, restTotal, sightLit, restLit, totalPhotos };
 }
 
+const DEMO_SPOT_MEMORY_NOTES: Record<string, { note: string; rating?: number }> = {
+  "nj-dapaidang": {
+    note: "一人点两样拼桌分着尝，美龄粥、盐水鸭和烤鸭包都没踩雷。",
+    rating: 5,
+  },
+  "nj-jiming": {
+    note: "逛完玄武湖顺路来一笼热汤包配鸭血粉丝，返程前很满足。",
+    rating: 5,
+  },
+  "nj-liji": {
+    note: "外皮焦脆、肉汁很足，老城南烟火气十足。",
+    rating: 4,
+  },
+  "nj-xiaopanji": {
+    note: "鸭血粉丝汤配锅巴出餐很快，走累了垫肚子刚合适。",
+    rating: 4,
+  },
+  "nj-laomendong": {
+    note: "5 人同行在青砖老巷和银杏树下等亮灯，平路好走不费腿。",
+    rating: 5,
+  },
+  "nj-fuzimiao": {
+    note: "傍晚沿秦淮河慢走吹风，亮灯后的游船很有氛围。",
+    rating: 4,
+  },
+  "nj-xuanwuhu": {
+    note: "睡到自然醒才出门，湖边长椅晒太阳聊了一小时。",
+    rating: 5,
+  },
+  "gz-taotaoju": {
+    note: "6 人围桌慢慢喝早茶，虾饺皇、红米肠、烧卖和蛋挞刚好每样尝一口。",
+    rating: 5,
+  },
+  "gz-huishijia": {
+    note: "珠江南岸吃热气腾腾的啫啫煲，错峰取号没怎么排队。",
+    rating: 4,
+  },
+  "gz-bingsheng": {
+    note: "叉烧和菠萝包大家一致好评，吃完步行就能去海心沙看塔。",
+    rating: 5,
+  },
+  "gz-yongqing": {
+    note: "西关骑楼遮荫又好走，沿河月亮桥很适合停下拍合照。",
+    rating: 4,
+  },
+  "gz-shamian": {
+    note: "榕树下步道平整凉快，午后慢逛聊天一点都不累。",
+    rating: 5,
+  },
+  "gz-cantontower": {
+    note: "赶上蓝调时刻亮灯，吹着江风拍下全员收官大合照。",
+    rating: 5,
+  },
+};
+
 export function FootprintAtlas({
   journeys,
   initialDemoLitIds,
@@ -231,7 +293,11 @@ export function FootprintAtlas({
 }: FootprintAtlasProps) {
   const [section, setSection] = useState<"atlas" | "journal">("atlas");
   const [showUnlitSpots, setShowUnlitSpots] = useState(false);
+  const [userJournalCards, setUserJournalCards] = useState<JournalCardRecord[]>([]);
   const [userStickerCount, setUserStickerCount] = useState(0);
+  const [digestModal, setDigestModal] = useState<"restaurant" | "sight" | "all" | null>(
+    null
+  );
   const [view, setView] = useState<AtlasView>("china");
   const [showDemo, setShowDemo] = useState(true);
   const [hoveredProvince, setHoveredProvince] = useState<string | null>(null);
@@ -242,15 +308,37 @@ export function FootprintAtlas({
   const [filter, setFilter] = useState<SpotFilter>("all");
   const [busySpotId, setBusySpotId] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string>("");
-  const [lightboxPhoto, setLightboxPhoto] = useState<DemoGroupPhoto | null>(
-    null
-  );
+  const [lightboxPhoto, setLightboxPhoto] = useState<{
+    src: string;
+    title: string;
+    caption: string;
+    dateLabel: string;
+    label?: string;
+    cityName?: string;
+  } | null>(null);
   const detailCardRef = useRef<HTMLElement | null>(null);
 
   const [selectedRealCity, setSelectedRealCity] = useState<string | null>(null);
   const [localJourneys, setLocalJourneys] = useState<RealJourneySummary[]>(journeys);
   const [togglingRealStop, setTogglingRealStop] = useState<string | null>(null);
   const realCityCardRef = useRef<HTMLElement | null>(null);
+
+  // 拉取当前浏览器在地图/手账保存过的真实打卡笔记，用于汇总弹窗直接展示“留下的话”
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/journal-cards")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { cards?: JournalCardRecord[] } | null) => {
+        if (alive && Array.isArray(d?.cards)) {
+          setUserJournalCards(d.cards);
+          setUserStickerCount(d.cards.length);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [section, digestModal]);
 
   const litSet = useMemo(() => new Set(litIds), [litIds]);
 
@@ -471,8 +559,13 @@ export function FootprintAtlas({
     [activeSpots, selectedSpotId]
   );
 
-  const selectedSpotSamplePhoto = useMemo(
-    () => DEMO_GROUP_PHOTOS.find((p) => p.spotId === selectedSpot.id) ?? null,
+  const featuredGroupPhotos = useMemo(
+    () => DEMO_GROUP_PHOTOS.filter((p) => p.featured),
+    []
+  );
+
+  const selectedSpotPhotos = useMemo<DemoSpotPhoto[]>(
+    () => DEMO_SPOT_PHOTOS[selectedSpot.id] ?? [],
     [selectedSpot.id]
   );
 
@@ -667,7 +760,13 @@ export function FootprintAtlas({
     const demoUserPhotos = showDemo
       ? njStats.totalPhotos + gzStats.totalPhotos
       : 0;
-    const samplePhotos = showDemo ? DEMO_GROUP_PHOTOS.length : 0;
+    const samplePhotos = showDemo
+      ? ALL_DEMO_SPOTS.reduce(
+          (sum, sp) =>
+            sum + (litSet.has(sp.id) ? (DEMO_SPOT_PHOTOS[sp.id]?.length ?? 1) : 0),
+          0
+        )
+      : 0;
 
     const litSpots = demoSightLit + demoRestLit + realStops;
     const totalSpots = demoSightTotal + demoRestTotal + realStops;
@@ -825,28 +924,154 @@ export function FootprintAtlas({
     showDemo,
   ]);
 
-  const POLAROID_STYLES = [
-    {
-      frame:
-        "border-[#CDE0D5] bg-gradient-to-br from-[#F1F8F4] via-[#FFFDF9] to-[#FCF7EE]",
-      tape: "bg-[#B7D7C7]/70 -rotate-2",
-    },
-    {
-      frame:
-        "border-[#EED3C3] bg-gradient-to-br from-[#FEF3EC] via-[#FFFDF9] to-[#FAF5EA]",
-      tape: "bg-[#F0C6AE]/70 rotate-2",
-    },
-    {
-      frame:
-        "border-[#E9DCB8] bg-gradient-to-br from-[#FCF6E4] via-[#FFFDF9] to-[#F3F8F5]",
-      tape: "bg-[#E7D4A1]/70 -rotate-1",
-    },
-    {
-      frame:
-        "border-[#CCDCEF] bg-gradient-to-br from-[#EEF5FC] via-[#FFFDF9] to-[#FDF5EE]",
-      tape: "bg-[#BAD2EA]/70 rotate-1",
-    },
-  ] as const;
+  // 汇总所有“已打卡餐厅 / 已走过景点 + 留下的话”（合并真实自写手账与示例点亮地点）
+  const visitedDigest = useMemo(() => {
+    interface DigestItem {
+      id: string;
+      kind: "restaurant" | "sight";
+      city: string;
+      name: string;
+      sub: string;
+      note: string;
+      foxNote?: string;
+      rating: number | null;
+      photos: DemoSpotPhoto[];
+      isUser: boolean;
+      demoCityId?: DemoCityId;
+      spotId?: string;
+    }
+
+    const items: DigestItem[] = [];
+    const userNoteBySpot = new Map<string, JournalCardRecord>();
+
+    for (const c of userJournalCards) {
+      const matchedSpot = ALL_DEMO_SPOTS.find((sp) =>
+        c.scopeKey.endsWith(`:${sp.id}`)
+      );
+      if (matchedSpot && !userNoteBySpot.has(matchedSpot.id)) {
+        userNoteBySpot.set(matchedSpot.id, c);
+        continue;
+      }
+      items.push({
+        id: `usr-${c.id}`,
+        kind: c.category === "meal" ? "restaurant" : "sight",
+        city: c.city,
+        name: c.placeName,
+        sub: `${c.dateLabel}${c.stamp ? ` · ${c.stamp}` : ""}`,
+        note: c.note || "已贴进我的随行手账。",
+        foxNote: c.foxNote,
+        rating: c.rating,
+        photos: [
+          {
+            id: `usr-ph-${c.id}`,
+            src: resolveJournalPhotoUrl(c.photo),
+            label: "自记照片",
+            title: c.placeName,
+            caption: c.note || "已贴进我的随行手账。",
+            dateLabel: c.dateLabel,
+            cityName: c.city,
+          },
+        ],
+        isUser: true,
+      });
+    }
+
+    if (showDemo) {
+      const addDemoCity = (cityId: DemoCityId, cityName: string, spots: DemoFootprintSpot[]) => {
+        for (const sp of spots) {
+          if (!litSet.has(sp.id)) continue;
+          const userCard = userNoteBySpot.get(sp.id);
+          const preset = DEMO_SPOT_MEMORY_NOTES[sp.id];
+          const basePhotos: DemoSpotPhoto[] =
+            DEMO_SPOT_PHOTOS[sp.id] && DEMO_SPOT_PHOTOS[sp.id].length > 0
+              ? DEMO_SPOT_PHOTOS[sp.id]
+              : [
+                  {
+                    id: `fallback-${sp.id}`,
+                    src: getDefaultSpotPhoto(
+                      cityName,
+                      sp.shortLabel,
+                      sp.category === "restaurant" ? "meal" : "sight"
+                    ),
+                    label: sp.category === "restaurant" ? "美食实拍" : "风景实拍",
+                    title: sp.name,
+                    caption: preset?.note || sp.summary,
+                    dateLabel: cityId === "nanjing" ? "2026-11-15" : "2026-10-19",
+                    cityName,
+                  },
+                ];
+          const mergedPhotos: DemoSpotPhoto[] = [];
+          if (userCard) {
+            const uSrc = resolveJournalPhotoUrl(userCard.photo);
+            mergedPhotos.push({
+              id: `usr-spot-${userCard.id}`,
+              src: uSrc,
+              label: "自记照片",
+              title: userCard.placeName || sp.name,
+              caption: userCard.note || preset?.note || sp.summary,
+              dateLabel: userCard.dateLabel,
+              cityName,
+            });
+          }
+          const uploadedNames = photosBySpot[sp.id] ?? [];
+          for (const fname of uploadedNames.slice(0, 2)) {
+            const upSrc = `/api/history-demo/photos?name=${encodeURIComponent(fname)}`;
+            if (!mergedPhotos.some((p) => p.src === upSrc)) {
+              mergedPhotos.push({
+                id: `up-${sp.id}-${fname}`,
+                src: upSrc,
+                label: "我的实拍",
+                title: sp.name,
+                caption: userCard?.note || preset?.note || sp.summary,
+                dateLabel: cityId === "nanjing" ? "2026-11-15" : "2026-10-19",
+                cityName,
+              });
+            }
+          }
+          for (const bp of basePhotos) {
+            if (!mergedPhotos.some((p) => p.src === bp.src)) {
+              mergedPhotos.push(bp);
+            }
+          }
+          items.push({
+            id: `demo-${sp.id}`,
+            kind: sp.category,
+            city: cityName,
+            name: sp.name,
+            sub: `${sp.district} · ${sp.timeHint}`,
+            note: userCard?.note || preset?.note || sp.summary,
+            foxNote: userCard?.foxNote,
+            rating: userCard?.rating ?? preset?.rating ?? null,
+            photos: mergedPhotos.slice(0, 2),
+            isUser: Boolean(userCard) || uploadedNames.length > 0,
+            demoCityId: cityId,
+            spotId: sp.id,
+          });
+        }
+      };
+      addDemoCity("nanjing", "南京", NANJING_DEMO_SPOTS);
+      addDemoCity("guangzhou", "广州", GUANGZHOU_DEMO_SPOTS);
+    }
+
+    const restaurants = items.filter((i) => i.kind === "restaurant");
+    const sights = items.filter((i) => i.kind === "sight");
+
+    const buildPreview = (list: DigestItem[], emptyText: string) => {
+      if (list.length === 0) return emptyText;
+      const names = list
+        .slice(0, 2)
+        .map((x) => x.name.replace(/（.*?）/g, "").replace(/历史文化街区|公园/g, "").trim());
+      return list.length > 2 ? `${names.join("、")}等` : names.join("、");
+    };
+
+    return {
+      all: items,
+      restaurants,
+      sights,
+      restaurantPreview: buildPreview(restaurants, "点亮餐厅后会汇总在这里"),
+      sightPreview: buildPreview(sights, "点亮景点后会汇总在这里"),
+    };
+  }, [litSet, photosBySpot, showDemo, userJournalCards]);
 
   const donutR = 44;
   const donutC = 2 * Math.PI * donutR;
@@ -952,13 +1177,22 @@ export function FootprintAtlas({
           />
         ) : (
           <>
-        {/* 4 张柔和渐变成就卡（仅强调已经去过的成果） */}
+        {/* 4 张统一文字描述的可点击渐变统计卡（去掉晦涩无图例双色条） */}
         <section
           aria-label="足迹数据概览"
           className="grid grid-cols-2 gap-3 sm:grid-cols-4"
         >
           {/* 卡 1：点亮城市 */}
-          <div className="relative overflow-hidden rounded-[22px] border border-[#C5DFD1] bg-gradient-to-br from-[#DFF2E8] via-[#EFF8F3] to-[#FFFDFB] p-3.5 shadow-[0_6px_18px_rgba(36,77,67,0.05)]">
+          <button
+            type="button"
+            onClick={() => {
+              setView("china");
+              document
+                .getElementById("china-footprint-card")
+                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }}
+            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#C5DFD1] bg-gradient-to-br from-[#DFF2E8] via-[#EFF8F3] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(36,77,67,0.05)] transition hover:-translate-y-0.5 hover:border-[#286A59]/50"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-[#355A4D]">
                 点亮城市
@@ -973,73 +1207,67 @@ export function FootprintAtlas({
                 座
               </span>
             </p>
-            <p className="mt-1 text-[10.5px] text-[#4E6E62]">
-              覆盖 {analytics.provinceCount} 个省份
+            <p className="mt-1 truncate text-[10.5px] text-[#4E6E62]">
+              覆盖 {analytics.provinceCount} 个省份 · 看地图
             </p>
-          </div>
+          </button>
 
-          {/* 卡 2：累计到访地点（纯成就感，不展示未打卡分母） */}
-          <div className="relative overflow-hidden rounded-[22px] border border-[#F0D0BE] bg-gradient-to-br from-[#FDE8DC] via-[#FEF3EC] to-[#FFFDFB] p-3.5 shadow-[0_6px_18px_rgba(180,80,50,0.05)]">
+          {/* 卡 2：走过的景点（点开景点汇总与留言） */}
+          <button
+            type="button"
+            onClick={() => setDigestModal("sight")}
+            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#F0D0BE] bg-gradient-to-br from-[#FDE8DC] via-[#FEF3EC] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(180,80,50,0.05)] transition hover:-translate-y-0.5 hover:border-[#D96B4D]/55"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-[#7B4431]">
-                累计到访
+                走过的景点
               </span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/85 text-[#C25739] shadow-2xs">
-                <Sparkles className="h-3.5 w-3.5" />
+                <Landmark className="h-3.5 w-3.5" />
               </span>
             </div>
             <p className="font-editorial mt-2 text-2xl font-bold text-[#522719]">
-              {analytics.litSpots}
+              {visitedDigest.sights.length}
               <span className="ml-1 font-sans text-xs font-medium text-[#8C5B49]">
                 处
               </span>
             </p>
-            <p className="mt-1 text-[10.5px] text-[#8E5B48]">
-              {analytics.litSpots > 0 ? "已点亮并收录足迹" : "出发后逐站解锁"}
+            <p className="mt-1 truncate text-[10.5px] text-[#8E5B48] group-hover:text-[#A8482B]">
+              {visitedDigest.sightPreview} →
             </p>
-          </div>
+          </button>
 
-          {/* 卡 3：景点 vs 美食 */}
-          <div className="relative overflow-hidden rounded-[22px] border border-[#E8D8B0] bg-gradient-to-br from-[#FAF0D5] via-[#FDF7E8] to-[#FFFDFB] p-3.5 shadow-[0_6px_18px_rgba(140,100,30,0.05)]">
+          {/* 卡 3：吃过的餐厅（点开餐厅汇总与留下的话） */}
+          <button
+            type="button"
+            onClick={() => setDigestModal("restaurant")}
+            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#E8D8B0] bg-gradient-to-br from-[#FAF0D5] via-[#FDF7E8] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(140,100,30,0.05)] transition hover:-translate-y-0.5 hover:border-[#B88B32]/55"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-[#6F5420]">
-                景点 · 美食
+                吃过的餐厅
               </span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/85 text-[#9C701F] shadow-2xs">
                 <Utensils className="h-3.5 w-3.5" />
               </span>
             </div>
             <p className="font-editorial mt-2 text-2xl font-bold text-[#44310E]">
-              {analytics.demoSightLit}
-              <span className="mx-1 font-sans text-xs font-normal text-[#8E7647]">
-                /
+              {visitedDigest.restaurants.length}
+              <span className="ml-1 font-sans text-xs font-medium text-[#8E7647]">
+                家
               </span>
-              {analytics.demoRestLit}
             </p>
-            <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-white/80">
-              {analytics.demoSightLit + analytics.demoRestLit > 0 && (
-                <>
-                  <div
-                    className="h-full bg-gradient-to-r from-[#246E5C] to-[#4BA48E] transition-all duration-500"
-                    style={{
-                      width: `${Math.round(
-                        (analytics.demoSightLit /
-                          Math.max(
-                            1,
-                            analytics.demoSightLit + analytics.demoRestLit
-                          )) *
-                          100
-                      )}%`,
-                    }}
-                  />
-                  <div className="h-full flex-1 bg-gradient-to-r from-[#DF7657] to-[#F2A78A]" />
-                </>
-              )}
-            </div>
-          </div>
+            <p className="mt-1 truncate text-[10.5px] text-[#7D6128] group-hover:text-[#5E4514]">
+              {visitedDigest.restaurantPreview} →
+            </p>
+          </button>
 
-          {/* 卡 4：同行留念照片 */}
-          <div className="relative overflow-hidden rounded-[22px] border border-[#C7DAED] bg-gradient-to-br from-[#E2EEF9] via-[#EFF6FC] to-[#FFFDFB] p-3.5 shadow-[0_6px_18px_rgba(44,93,138,0.05)]">
+          {/* 卡 4：留念照片 / 直达活页手账 */}
+          <button
+            type="button"
+            onClick={() => setSection("journal")}
+            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#C7DAED] bg-gradient-to-br from-[#E2EEF9] via-[#EFF6FC] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(44,93,138,0.05)] transition hover:-translate-y-0.5 hover:border-[#3D72A3]/55"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-[#2F5376]">
                 留念照片
@@ -1054,13 +1282,10 @@ export function FootprintAtlas({
                 张
               </span>
             </p>
-            <p className="mt-1 text-[10.5px] text-[#4C6D8C]">
-              自传 {analytics.userPhotos} 张
-              {analytics.samplePhotos > 0
-                ? ` · 合照 ${analytics.samplePhotos} 张`
-                : ""}
+            <p className="mt-1 truncate text-[10.5px] text-[#4C6D8C] group-hover:text-[#1D4E78]">
+              去翻贴纸与感想 →
             </p>
-          </div>
+          </button>
         </section>
 
         {/* 正在进行中的真实行程（柔和青绿-暖米渐变） */}
@@ -1109,7 +1334,10 @@ export function FootprintAtlas({
               transition={{ duration: 0.2 }}
               className="space-y-5"
             >
-              <div className="overflow-hidden rounded-[26px] border border-[#d8ddcf] bg-[#fffdf7] shadow-[0_6px_22px_rgba(30,64,56,0.05)]">
+              <div
+                id="china-footprint-card"
+                className="overflow-hidden rounded-[26px] border border-[#d8ddcf] bg-[#fffdf7] shadow-[0_6px_22px_rgba(30,64,56,0.05)]"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe8dc] px-5 py-4">
                   <div>
                     <h2 className="font-editorial text-base font-bold text-[#1B332B]">
@@ -1761,52 +1989,36 @@ export function FootprintAtlas({
                     </div>
                     </div>
 
-                    {/* 底部均衡度小结（与右侧月度柱图对齐留白） */}
-                    {(() => {
-                      const typedTotal =
-                        analytics.demoSightLit + analytics.demoRestLit;
-                      const sightShare =
-                        typedTotal > 0
-                          ? Math.round((analytics.demoSightLit / typedTotal) * 100)
-                          : 0;
-                      const foodShare = typedTotal > 0 ? 100 - sightShare : 0;
-                      const styleLabel =
-                        typedTotal === 0
-                          ? "继续解锁下一座城"
-                          : Math.abs(sightShare - foodShare) <= 15
-                            ? "逛景与寻味很均衡"
-                            : sightShare > foodShare
-                              ? "偏爱城市慢逛看景"
-                              : "偏爱地道美食探店";
-                      return (
-                        <div className="rounded-2xl border border-[#DFE7E0] bg-white/80 px-3 py-2.5">
-                          <div className="flex items-center justify-between text-[10.5px]">
-                            <span className="font-semibold text-[#213B32]">
-                              {styleLabel}
-                            </span>
-                            {typedTotal > 0 && (
-                              <span className="font-mono text-[10px] text-[#5D6B64]">
-                                {sightShare}% : {foodShare}%
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[#ECE6DA]">
-                            {typedTotal > 0 && (
-                              <>
-                                <div
-                                  className="h-full bg-gradient-to-r from-[#1F6A58] to-[#5AB59E] transition-all duration-500"
-                                  style={{ width: `${sightShare}%` }}
-                                />
-                                <div className="h-full flex-1 bg-gradient-to-r from-[#DF7657] to-[#F2A081]" />
-                              </>
-                            )}
-                          </div>
-                          <p className="mt-1 text-[9.5px] text-[#7A857F]">
-                            已留下 {analytics.litSpots} 处回忆 · 切到「我的手账」按天翻贴纸
-                          </p>
-                        </div>
-                      );
-                    })()}
+                    {/* 底部直达“餐厅/景点与留言汇总”（不再重复画第二根比例条） */}
+                    <div className="space-y-2 rounded-2xl border border-[#DFE7E0] bg-white/85 p-3">
+                      <p className="text-[11px] leading-relaxed text-[#46574F]">
+                        已打卡{" "}
+                        <strong className="font-semibold text-[#1E5648]">
+                          {visitedDigest.sights.length} 处景点
+                        </strong>{" "}
+                        与{" "}
+                        <strong className="font-semibold text-[#B44D30]">
+                          {visitedDigest.restaurants.length} 家餐厅
+                        </strong>
+                        ，点下方直接看完整清单和当时留下的话。
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDigestModal("restaurant")}
+                          className="cursor-pointer rounded-full border border-[#ECCDBE] bg-[#FDF2EB] px-2.5 py-1 text-[10.5px] font-semibold text-[#A8482B] transition hover:bg-[#FAE4D7]"
+                        >
+                          看吃过的餐厅 →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDigestModal("all")}
+                          className="cursor-pointer rounded-full border border-[#D4DFD8] bg-[#F2F7F4] px-2.5 py-1 text-[10.5px] font-medium text-[#1E5446] transition hover:bg-[#E4EFE9]"
+                        >
+                          全部清单与留言
+                        </button>
+                      </div>
+                    </div>
                   </div>
 
                   {/* 右卡：各城足迹排行渐变条 + 月度堆叠柱状图 */}
@@ -1952,78 +2164,48 @@ export function FootprintAtlas({
                 </section>
               )}
 
-              {/* 同行好友合照墙（柔和渐变拍立得 + 纸胶带排版） */}
+              {/* 精简版合照与手账入口横条（避免与「我的手账」大面积重复） */}
               {showDemo && (
-                <section className="rounded-[26px] border border-[#E4DDD0] bg-[#FFFDF8] p-5 shadow-[0_6px_22px_rgba(30,64,56,0.05)]">
+                <section className="rounded-[24px] border border-[#E4DDD0] bg-gradient-to-r from-[#FBF8F1] via-[#FFFDF9] to-[#F1F7F4] p-4 shadow-[0_4px_16px_rgba(30,64,56,0.04)] sm:px-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-editorial flex items-center gap-1.5 text-base font-bold text-[#1B332B]">
-                        <Images className="h-4 w-4 text-[#2E7D6F]" />
-                        同行合照记忆墙
+                    <div className="flex items-center gap-2">
+                      <Images className="h-4 w-4 text-[#2E7D6F]" />
+                      <h2 className="font-editorial text-sm font-bold text-[#1B332B]">
+                        同行合照与每日感想
                       </h2>
-                      <p className="mt-0.5 text-xs text-[#627069]">
-                        南京与广州的同行留念，点照片放大或直接跳去对应打卡点
-                      </p>
+                      <span className="text-[11px] text-[#73807A]">
+                        南京 5 人小队 · 广州 6 人小队
+                      </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setSection("journal")}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#244D43] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#1B3C34]"
+                    >
+                      <BookOpen className="h-3 w-3" />
+                      打开我的手账 →
+                    </button>
                   </div>
-
-                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {DEMO_GROUP_PHOTOS.map((photo, idx) => {
-                      const tint = POLAROID_STYLES[idx % POLAROID_STYLES.length];
-                      return (
-                        <figure
-                          key={photo.id}
-                          className={`group relative overflow-hidden rounded-[22px] border p-2.5 pb-3.5 shadow-[0_6px_18px_rgba(36,77,67,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_26px_rgba(36,77,67,0.1)] ${tint.frame}`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`pointer-events-none absolute top-1 left-1/2 z-10 h-3 w-16 -translate-x-1/2 rounded-xs backdrop-blur-2xs ${tint.tape}`}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setLightboxPhoto(photo)}
-                            className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden rounded-xl bg-[#F0EBE1]"
-                          >
-                            <img
-                              src={photo.src}
-                              alt={photo.title}
-                              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                            />
-                            <span className="absolute top-2 left-2 rounded-full bg-[#1E4038]/82 px-2.5 py-0.5 text-[10px] font-medium text-[#FAF8F4] backdrop-blur-xs">
-                              {photo.cityName}
-                            </span>
-                          </button>
-                          <figcaption className="mt-2.5 px-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <p className="font-editorial text-[13px] font-bold text-[#1F352E]">
-                                {photo.title}
-                              </p>
-                              <span className="shrink-0 text-[10px] text-[#7B8680]">
-                                {photo.dateLabel}
-                              </span>
-                            </div>
-                            <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#58655F]">
-                              {photo.caption}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openDemoCity(photo.cityId, photo.spotId)
-                              }
-                              className="mt-2 inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-[#245F50] hover:underline"
-                            >
-                              <MapPin className="h-3 w-3" />
-                              定位到{photo.cityName}地图 →
-                            </button>
-                          </figcaption>
-                        </figure>
-                      );
-                    })}
+                  <div className="mt-3 grid grid-cols-4 gap-2">
+                    {featuredGroupPhotos.map((photo) => (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() => setLightboxPhoto(photo)}
+                        title={`${photo.cityName} · ${photo.title}`}
+                        className="group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-xl border border-[#E6DFD2] bg-[#F0EBE1]"
+                      >
+                        <img
+                          src={photo.src}
+                          alt={photo.title}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        <span className="absolute bottom-1 left-1 rounded-full bg-[#1E4038]/80 px-1.5 py-0.2 text-[9px] font-medium text-white backdrop-blur-xs">
+                          {photo.cityName}
+                        </span>
+                      </button>
+                    ))}
                   </div>
-
-                  <p className="mt-3 text-[11px] text-[#7D8782]">
-                    点进任意城市地点后，可在下方上传你们自己的本地合照（仅本人可见）。
-                  </p>
                 </section>
               )}
             </motion.section>
@@ -2681,21 +2863,26 @@ export function FootprintAtlas({
                 </div>
               </div>
 
-              {/* 本城合照留念条 */}
+              {/* 本城合照留念条（同一趟旅行固定小队） */}
               <section className="rounded-[24px] border border-[#E4DDD0] bg-[#FFFDF8] p-4 shadow-xs">
-                <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold text-[#1E3B33]">
                     <Images className="h-3.5 w-3.5 text-[#2E7D6F]" />
                     {activeMeta.city}同行合照留念
                   </h3>
+                  <span className="text-[10.5px] text-[#6E7B74]">
+                    {activeCity === "nanjing"
+                      ? "本趟同行 · 5 人小队（点击放大）"
+                      : "本趟同行 · 6 人小队（点击放大）"}
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {activeGroupPhotos.map((photo) => (
                     <button
                       key={photo.id}
                       type="button"
                       onClick={() => setLightboxPhoto(photo)}
-                      className="group overflow-hidden rounded-xl border border-[#E6DFD2] bg-white p-1.5 text-left transition hover:border-[#244D43]/40 cursor-pointer"
+                      className="group cursor-pointer overflow-hidden rounded-xl border border-[#E6DFD2] bg-white p-1.5 text-left transition hover:border-[#244D43]/40"
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-[#EFEAE0]">
                         <img
@@ -2704,7 +2891,7 @@ export function FootprintAtlas({
                           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       </div>
-                      <p className="mt-1.5 truncate px-0.5 text-[11px] font-semibold text-[#23342D]">
+                      <p className="mt-1.5 truncate px-0.5 text-[10.5px] font-semibold text-[#23342D]">
                         {photo.title}
                       </p>
                     </button>
@@ -2800,33 +2987,52 @@ export function FootprintAtlas({
                   </p>
                 </div>
 
-                {/* 若该地点配有合照，展示在详情卡中 */}
-                {selectedSpotSamplePhoto && (
-                  <div className="mt-3.5 overflow-hidden rounded-2xl border border-[#E6DFD2] bg-[#FAF7F0] p-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setLightboxPhoto(selectedSpotSamplePhoto)}
-                      className="flex w-full cursor-pointer items-center gap-3 text-left"
+                {/* 该地点的场景 / 合照 / 个人抓拍（支持单地点 1–2 张不同视角，点击放大） */}
+                {selectedSpotPhotos.length > 0 && (
+                  <div className="mt-3.5 rounded-2xl border border-[#E6DFD2] bg-[#FAF7F0] p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#2B433B]">
+                        本站留念照片（{selectedSpotPhotos.length} 张）
+                      </span>
+                      <span className="text-[10px] text-[#7A847E]">
+                        {selectedSpotPhotos.length > 1
+                          ? "同一拨同行好友 · 多视角抓拍"
+                          : "点击查看大图"}
+                      </span>
+                    </div>
+                    <div
+                      className={`grid gap-2.5 ${
+                        selectedSpotPhotos.length > 1
+                          ? "grid-cols-2"
+                          : "grid-cols-1 sm:grid-cols-2"
+                      }`}
                     >
-                      <div className="relative h-16 w-22 shrink-0 overflow-hidden rounded-xl bg-[#EAE4D8]">
-                        <img
-                          src={selectedSpotSamplePhoto.src}
-                          alt={selectedSpotSamplePhoto.title}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <span className="inline-block rounded bg-[#EFE7D6] px-1.5 py-0.5 text-[9.5px] font-medium text-[#7A6234]">
-                          同行合照 · 点击放大
-                        </span>
-                        <p className="truncate text-xs font-semibold text-[#21332C]">
-                          {selectedSpotSamplePhoto.title}
-                        </p>
-                        <p className="line-clamp-1 text-[11px] text-[#64716B]">
-                          {selectedSpotSamplePhoto.caption}
-                        </p>
-                      </div>
-                    </button>
+                      {selectedSpotPhotos.map((ph) => (
+                        <button
+                          key={ph.id}
+                          type="button"
+                          onClick={() => setLightboxPhoto(ph)}
+                          className="group cursor-pointer overflow-hidden rounded-xl border border-[#E4DDD0] bg-white p-1.5 text-left transition hover:border-[#244D43]/45"
+                        >
+                          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-[#EAE4D8]">
+                            <img
+                              src={ph.src}
+                              alt={ph.title}
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                            <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#1C3830]/80 px-2 py-0.5 text-[9.5px] font-medium text-white backdrop-blur-xs">
+                              {ph.label}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 truncate px-0.5 text-[11px] font-semibold text-[#21332C]">
+                            {ph.title}
+                          </p>
+                          <p className="line-clamp-1 px-0.5 text-[10px] text-[#64716B]">
+                            {ph.caption}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -2907,7 +3113,10 @@ export function FootprintAtlas({
                     {filteredSpots.map((spot) => {
                       const isLit = litSet.has(spot.id);
                       const isSelected = selectedSpot.id === spot.id;
-                      const photoCount = (photosBySpot[spot.id] ?? []).length;
+                      const uploadedCount = (photosBySpot[spot.id] ?? []).length;
+                      const presetPhotos = DEMO_SPOT_PHOTOS[spot.id] ?? [];
+                      const coverPhoto = presetPhotos[0];
+                      const displayPhotoCount = uploadedCount + presetPhotos.length;
                       return (
                         <div
                           key={spot.id}
@@ -2930,8 +3139,22 @@ export function FootprintAtlas({
                                 : "border-dashed border-[#d4d0c5] bg-[#faf8f2]/90 hover:border-[#b8b3a6]"
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
+                          <div className="flex items-start justify-between gap-2.5">
+                            {coverPhoto && (
+                              <div className="relative h-11 w-14 shrink-0 overflow-hidden rounded-xl border border-white bg-[#EDE7DC] shadow-2xs">
+                                <img
+                                  src={coverPhoto.src}
+                                  alt={spot.shortLabel}
+                                  className="h-full w-full object-cover"
+                                />
+                                {presetPhotos.length > 1 && (
+                                  <span className="absolute right-0.5 bottom-0.5 rounded bg-black/65 px-1 text-[8.5px] font-semibold text-white">
+                                    {displayPhotoCount}张
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 text-[11px]">
                                 <span
                                   className={
@@ -2974,7 +3197,9 @@ export function FootprintAtlas({
                             <span>{spot.timeHint}</span>
                             <span className="inline-flex items-center gap-1">
                               <Camera size={12} />
-                              {photoCount > 0 ? `${photoCount} 张照片` : "去传照片"}
+                              {displayPhotoCount > 0
+                                ? `${displayPhotoCount} 张照片`
+                                : "去传照片"}
                             </span>
                           </div>
                         </div>
@@ -3075,14 +3300,235 @@ export function FootprintAtlas({
         )}
       </div>
 
-      {/* AI 示例合照大图预览弹窗 */}
+      {/* 已打卡餐厅 / 景点与留下的话 · 汇总弹窗 */}
+      {digestModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="已打卡地点与留言汇总"
+          onClick={() => setDigestModal(null)}
+          className="fixed inset-0 z-[1220] flex items-center justify-center bg-black/58 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-[#E5DDD0] bg-[#FFFDF9] shadow-[0_24px_60px_rgba(22,36,30,0.28)]"
+          >
+            <div className="border-b border-[#EAE2D4] bg-gradient-to-r from-[#FBF6EA] via-[#FFFDF9] to-[#EEF6F2] px-5 py-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-editorial text-lg font-bold text-[#1B332B]">
+                    {digestModal === "restaurant"
+                      ? "吃过的餐厅与留言汇总"
+                      : digestModal === "sight"
+                        ? "走过的景点与留言汇总"
+                        : "全部打卡地点与留言"}
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[#616E68]">
+                    自动汇总已点亮城市与你在手账里写下的话
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="关闭汇总弹窗"
+                  onClick={() => setDigestModal(null)}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#5C6660] hover:bg-[#F1ECE2]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {(
+                  [
+                    {
+                      id: "restaurant" as const,
+                      label: `吃过的餐厅 (${visitedDigest.restaurants.length})`,
+                    },
+                    {
+                      id: "sight" as const,
+                      label: `走过的景点 (${visitedDigest.sights.length})`,
+                    },
+                    {
+                      id: "all" as const,
+                      label: `全部 (${visitedDigest.all.length})`,
+                    },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setDigestModal(t.id)}
+                    className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      digestModal === t.id
+                        ? "bg-[#244D43] text-white"
+                        : "border border-[#DFD7C8] bg-white text-[#526059] hover:bg-[#F3EFE6]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5">
+              {(() => {
+                const list =
+                  digestModal === "restaurant"
+                    ? visitedDigest.restaurants
+                    : digestModal === "sight"
+                      ? visitedDigest.sights
+                      : visitedDigest.all;
+                if (list.length === 0) {
+                  return (
+                    <div className="rounded-2xl border border-dashed border-[#D8D0C2] bg-[#FAF8F2] p-8 text-center text-xs text-[#6B756F]">
+                      这里还没有记录。点进城市地图点亮去过的地方，或在「我的手账」贴一张照片就会汇总到这里。
+                    </div>
+                  );
+                }
+                return list.map((item) => (
+                  <article
+                    key={item.id}
+                    className={`rounded-2xl border p-3.5 transition ${
+                      item.kind === "restaurant"
+                        ? "border-[#EED7C8] bg-gradient-to-br from-[#FEF6F0] to-[#FFFDFB]"
+                        : "border-[#D1E2D9] bg-gradient-to-br from-[#F2F9F5] to-[#FFFDFB]"
+                    }`}
+                  >
+                    <div className={item.photos.length > 1 ? "space-y-2.5" : "flex gap-3"}>
+                      {item.photos.length === 1 && item.photos[0] && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxPhoto(item.photos[0])}
+                          title="点击放大查看"
+                          className="group relative h-20 w-26 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-white bg-[#EFEAE0] shadow-2xs"
+                        >
+                          <img
+                            src={item.photos[0].src}
+                            alt={item.photos[0].title}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                          <span className="absolute bottom-1 left-1 rounded-full bg-[#1C3830]/75 px-1.5 py-0.2 text-[8.5px] font-medium text-white backdrop-blur-xs">
+                            {item.photos[0].label}
+                          </span>
+                        </button>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={`shrink-0 rounded-full px-1.5 py-0.2 text-[9.5px] font-semibold ${
+                                item.kind === "restaurant"
+                                  ? "bg-[#FBEBE2] text-[#B34D30]"
+                                  : "bg-[#E4F2EB] text-[#1E5A4B]"
+                              }`}
+                            >
+                              {item.city}
+                            </span>
+                            <h3 className="font-editorial truncate text-sm font-bold text-[#1D322A]">
+                              {item.name}
+                            </h3>
+                            {item.photos.length > 1 && (
+                              <span className="shrink-0 rounded-full border border-[#DDD5C7] bg-white/90 px-1.5 py-0.2 text-[9px] font-medium text-[#5A6761]">
+                                {item.photos.length} 张
+                              </span>
+                            )}
+                            {item.isUser && (
+                              <span className="shrink-0 rounded bg-[#244D43] px-1.5 py-0.2 text-[9px] font-medium text-white">
+                                自记
+                              </span>
+                            )}
+                          </div>
+                          {item.rating !== null && (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-semibold text-[#B67B16]">
+                              <Star className="h-3 w-3 fill-[#DC9D28] text-[#DC9D28]" />
+                              {item.rating}.0
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-[#7A847E]">{item.sub}</p>
+
+                        {item.photos.length > 1 && (
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            {item.photos.map((ph) => (
+                              <button
+                                key={ph.id}
+                                type="button"
+                                onClick={() => setLightboxPhoto(ph)}
+                                title={`${ph.title} · 点击放大`}
+                                className="group relative aspect-[4/3] w-full cursor-pointer overflow-hidden rounded-xl border border-white bg-[#EFEAE0] shadow-2xs"
+                              >
+                                <img
+                                  src={ph.src}
+                                  alt={ph.title}
+                                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                />
+                                <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#1C3830]/78 px-2 py-0.5 text-[9px] font-medium text-white backdrop-blur-xs">
+                                  {ph.label}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        <p className="font-editorial pt-0.5 text-[12px] leading-relaxed text-[#3B443F]">
+                          “{item.note}”
+                        </p>
+                        {item.foxNote && (
+                          <p className="text-[10.5px] text-[#2A6252]">
+                            知伴小记：{item.foxNote}
+                          </p>
+                        )}
+                        {item.demoCityId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cid = item.demoCityId!;
+                              const sid = item.spotId;
+                              setDigestModal(null);
+                              openDemoCity(cid, sid);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-0.5 pt-0.5 text-[10.5px] font-semibold text-[#245F50] hover:underline"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            在{item.city}地图定位 / 写新笔记 →
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                ));
+              })()}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-[#EAE2D4] bg-[#FAF8F2] px-5 py-3 text-[11px]">
+              <span className="text-[#6E7872]">
+                想按天看贴纸和导出整页图？
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDigestModal(null);
+                  setSection("journal");
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#244D43] px-3.5 py-1.5 font-semibold text-white hover:bg-[#1B3C34]"
+              >
+                <BookOpen className="h-3 w-3" />
+                去我的手账 →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 示例合照大图预览弹窗 */}
       {lightboxPhoto && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={lightboxPhoto.title}
           onClick={() => setLightboxPhoto(null)}
-          className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/78 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/78 p-4 backdrop-blur-xs"
         >
           <button
             type="button"

@@ -6,8 +6,10 @@ import {
   Camera,
   Check,
   Download,
+  ExternalLink,
   Loader2,
   MapPin,
+  PenLine,
   Plus,
   RefreshCw,
   Share2,
@@ -51,7 +53,7 @@ export interface StickerEntry {
 }
 
 const DEMO_STICKERS: StickerEntry[] = [
-  // 南京 · 第 1 天 (2026-11-15)
+  // ===== 南京 · 第 1 天 (2026-11-15 · 5 人秋装固定小队) =====
   {
     id: "demo-stk-nj-1",
     source: "demo",
@@ -60,18 +62,18 @@ const DEMO_STICKERS: StickerEntry[] = [
     dayShort: "15",
     dayTitle: "第 1 天 · 秦淮老城南",
     dateLabel: "2026-11-15",
-    placeName: "鸭血粉丝汤 · 锅贴",
-    subtitle: "美食 · ★ 5.0",
+    placeName: "小潘记 · 鸭血粉丝汤",
+    subtitle: "美食 · ★ 4.0",
     category: "meal",
     kindLabel: "地道美食",
     photoUrl: "/demo-photos/nj-food.webp",
     rawPhoto: "/demo-photos/nj-food.webp",
-    note: "热乎乎的鸭血粉丝配脆底牛肉锅贴，刚落地先把胃安顿好。",
+    note: "刚落地先喝碗热乎鸭血粉丝配锅贴，出餐快把步调先拉齐。",
     stamp: "美味打卡",
-    rating: 5,
+    rating: 4,
     foxNote: "走累前先吃口热的，整支小队电量都拉满了。",
     demoCityId: "nanjing",
-    spotId: "nj-dapaidang",
+    spotId: "nj-xiaopanji",
   },
   {
     id: "demo-stk-nj-2",
@@ -81,10 +83,10 @@ const DEMO_STICKERS: StickerEntry[] = [
     dayShort: "15",
     dayTitle: "第 1 天 · 秦淮老城南",
     dateLabel: "2026-11-15",
-    placeName: "老门东 · 傍晚合照",
-    subtitle: "合照 · 秦淮区",
+    placeName: "老门东 · 5 人合照",
+    subtitle: "全员合照 · 秦淮区",
     category: "sight",
-    kindLabel: "同行合照",
+    kindLabel: "全员合照",
     photoUrl: "/demo-photos/nj-laomendong.webp",
     rawPhoto: "/demo-photos/nj-laomendong.webp",
     note: "5 个人在青砖老巷和银杏树下等亮灯，平路好走不费腿。",
@@ -96,6 +98,50 @@ const DEMO_STICKERS: StickerEntry[] = [
     isPortrait: true,
   },
   {
+    id: "demo-stk-nj-2b",
+    source: "demo",
+    city: "南京",
+    dayKey: "南京:1",
+    dayShort: "15",
+    dayTitle: "第 1 天 · 秦淮老城南",
+    dateLabel: "2026-11-15",
+    placeName: "老门东 · 个人抓拍",
+    subtitle: "个人照 · 秦淮区",
+    category: "sight",
+    kindLabel: "个人抓拍",
+    photoUrl: "/demo-photos/nj-laomendong-solo.webp",
+    rawPhoto: "/demo-photos/nj-laomendong-solo.webp",
+    note: "朋友在后面喊我回头抓拍的一张，落日灯光刚打在青砖墙上。",
+    stamp: "晴日微风",
+    rating: 5,
+    foxNote: "同一个老门东，既有全员合照也有专属单人留念。",
+    demoCityId: "nanjing",
+    spotId: "nj-laomendong",
+    isPortrait: true,
+  },
+  {
+    id: "demo-stk-nj-3f",
+    source: "demo",
+    city: "南京",
+    dayKey: "南京:1",
+    dayShort: "15",
+    dayTitle: "第 1 天 · 秦淮老城南",
+    dateLabel: "2026-11-15",
+    placeName: "夫子庙 · 秦淮河夜色",
+    subtitle: "全员合照 · 秦淮区",
+    category: "sight",
+    kindLabel: "全员合照",
+    photoUrl: "/demo-photos/nj-fuzimiao.webp",
+    rawPhoto: "/demo-photos/nj-fuzimiao.webp",
+    note: "傍晚沿着秦淮河石栏慢走吹风，背后画舫刚好亮灯划过。",
+    stamp: "到此一游",
+    rating: 4,
+    foxNote: "蓝调时刻最出片，吹着晚风也不急着赶路。",
+    demoCityId: "nanjing",
+    spotId: "nj-fuzimiao",
+    isPortrait: true,
+  },
+  {
     id: "demo-stk-nj-3",
     source: "demo",
     city: "南京",
@@ -103,21 +149,43 @@ const DEMO_STICKERS: StickerEntry[] = [
     dayShort: "15",
     dayTitle: "第 1 天 · 秦淮老城南",
     dateLabel: "2026-11-15",
-    placeName: "南京大牌档拼桌",
-    subtitle: "美食 · ★ 4.0",
+    placeName: "大牌档 · 5 人拼桌",
+    subtitle: "拼桌合照 · ★ 5.0",
     category: "meal",
-    kindLabel: "拼桌晚餐",
-    photoUrl: "/demo-photos/hz-meal.webp",
-    rawPhoto: "/demo-photos/hz-meal.webp",
-    note: "一人点两样分着尝，美龄粥、盐水鸭和烤鸭包都没踩雷。",
+    kindLabel: "拼桌合照",
+    photoUrl: "/demo-photos/nj-dapaidang-group.webp",
+    rawPhoto: "/demo-photos/nj-dapaidang-group.webp",
+    note: "5 个人围一桌举杯喝热茶，一人点两样把想吃的都照顾到了。",
     stamp: "拼桌推荐",
-    rating: 4,
+    rating: 5,
     foxNote: "能一起拼桌分菜的朋友，出门通常都很合拍。",
     demoCityId: "nanjing",
     spotId: "nj-dapaidang",
     isPortrait: true,
   },
-  // 南京 · 第 2 天 (2026-11-16)
+  {
+    id: "demo-stk-nj-3b",
+    source: "demo",
+    city: "南京",
+    dayKey: "南京:1",
+    dayShort: "15",
+    dayTitle: "第 1 天 · 秦淮老城南",
+    dateLabel: "2026-11-15",
+    placeName: "大牌档 · 金陵菜实拍",
+    subtitle: "美食 · ★ 5.0",
+    category: "meal",
+    kindLabel: "地道美食",
+    photoUrl: "/demo-photos/nj-dapaidang-food.webp",
+    rawPhoto: "/demo-photos/nj-dapaidang-food.webp",
+    note: "砂锅美龄粥、盐水鸭、烤鸭包配桂花糖芋苗，一桌都没踩雷。",
+    stamp: "美味打卡",
+    rating: 5,
+    foxNote: "暖灯下先拍一张满桌菜，再动筷子最有仪式感。",
+    demoCityId: "nanjing",
+    spotId: "nj-dapaidang",
+  },
+
+  // ===== 南京 · 第 2 天 (2026-11-16 · 同一拨 5 人小队) =====
   {
     id: "demo-stk-nj-4",
     source: "demo",
@@ -126,16 +194,38 @@ const DEMO_STICKERS: StickerEntry[] = [
     dayShort: "16",
     dayTitle: "第 2 天 · 玄武湖慢逛",
     dateLabel: "2026-11-16",
-    placeName: "玄武湖 · 环湖合影",
-    subtitle: "合照 · 玄武区",
+    placeName: "玄武湖 · 5 人环湖合影",
+    subtitle: "全员合照 · 玄武区",
     category: "sight",
-    kindLabel: "同行合照",
-    photoUrl: "/demo-photos/nj-xuanwu.webp",
-    rawPhoto: "/demo-photos/nj-xuanwu.webp",
-    note: "睡到自然醒才出门，沿湖吹风晒太阳，长椅歇脚聊了一小时。",
+    kindLabel: "全员合照",
+    photoUrl: "/demo-photos/nj-xuanwu-group.webp",
+    rawPhoto: "/demo-photos/nj-xuanwu-group.webp",
+    note: "睡到自然醒才出门，拿上热咖啡沿湖边平路晒太阳聊天。",
     stamp: "慢逛留白",
     rating: 5,
-    foxNote: "不赶特种兵的这半小时，刚好帮大家回回血。",
+    foxNote: "不赶特种兵的这一上午，刚好帮大家回回血。",
+    demoCityId: "nanjing",
+    spotId: "nj-xuanwuhu",
+    isPortrait: true,
+  },
+  {
+    id: "demo-stk-nj-4b",
+    source: "demo",
+    city: "南京",
+    dayKey: "南京:2",
+    dayShort: "16",
+    dayTitle: "第 2 天 · 玄武湖慢逛",
+    dateLabel: "2026-11-16",
+    placeName: "玄武湖 · 长椅好友互拍",
+    subtitle: "好友随拍 · 玄武区",
+    category: "rest",
+    kindLabel: "好友互拍",
+    photoUrl: "/demo-photos/nj-xuanwu-bench.webp",
+    rawPhoto: "/demo-photos/nj-xuanwu-bench.webp",
+    note: "两位朋友在柳树下长椅聊了一小时，顺手帮她们抓拍的瞬间。",
+    stamp: "慢逛留白",
+    rating: 5,
+    foxNote: "把歇脚发呆的时间也记下来，才像真正的假期。",
     demoCityId: "nanjing",
     spotId: "nj-xuanwuhu",
     isPortrait: true,
@@ -152,37 +242,17 @@ const DEMO_STICKERS: StickerEntry[] = [
     subtitle: "美食 · ★ 5.0",
     category: "meal",
     kindLabel: "地道美食",
-    photoUrl: "/demo-photos/nj-food.webp",
-    rawPhoto: "/demo-photos/nj-food.webp",
-    note: "逛完湖边顺路吃热腾腾的汤包和粉丝汤，返程前很满足。",
+    photoUrl: "/demo-photos/nj-jiming.webp",
+    rawPhoto: "/demo-photos/nj-jiming.webp",
+    note: "逛完湖边顺路吃两笼现蒸菊花汤包，蘸姜丝醋返程前很满足。",
     stamp: "美味打卡",
     rating: 5,
     foxNote: "这一顿没绕远路，吃得顺口最重要。",
     demoCityId: "nanjing",
     spotId: "nj-jiming",
   },
-  // 广州 · 第 1 天 (2026-10-19)
-  {
-    id: "demo-stk-gz-1",
-    source: "demo",
-    city: "广州",
-    dayKey: "广州:1",
-    dayShort: "19",
-    dayTitle: "第 1 天 · 西关早茶骑楼",
-    dateLabel: "2026-10-19",
-    placeName: "虾饺皇 · 蛋挞早茶",
-    subtitle: "美食 · ★ 5.0",
-    category: "meal",
-    kindLabel: "早茶打卡",
-    photoUrl: "/demo-photos/gz-food.webp",
-    rawPhoto: "/demo-photos/gz-food.webp",
-    note: "一壶茉莉花茶配透亮虾饺和酥皮蛋挞，慢悠悠喝到十一点。",
-    stamp: "美味打卡",
-    rating: 5,
-    foxNote: "把节奏放慢一点，边喝早茶边聊才更自在。",
-    demoCityId: "guangzhou",
-    spotId: "gz-taotaoju",
-  },
+
+  // ===== 广州 · 第 1 天 (2026-10-19 · 另一拨 6 人同行小队) =====
   {
     id: "demo-stk-gz-2",
     source: "demo",
@@ -191,21 +261,130 @@ const DEMO_STICKERS: StickerEntry[] = [
     dayShort: "19",
     dayTitle: "第 1 天 · 西关早茶骑楼",
     dateLabel: "2026-10-19",
-    placeName: "陶陶居 · 早茶拼桌",
-    subtitle: "合照 · 荔湾区",
+    placeName: "陶陶居 · 6 人早茶拼桌",
+    subtitle: "拼桌合照 · 荔湾区",
     category: "meal",
-    kindLabel: "同行合照",
-    photoUrl: "/demo-photos/gz-dimsum.webp",
-    rawPhoto: "/demo-photos/gz-dimsum.webp",
-    note: "三人拼桌刚好点齐虾饺、红米肠和凤爪，谁也不用硬撑。",
+    kindLabel: "拼桌合照",
+    photoUrl: "/demo-photos/gz-taotaoju-group.webp",
+    rawPhoto: "/demo-photos/gz-taotaoju-group.webp",
+    note: "6 个人围坐在满洲窗下喝早茶，虾饺、红米肠和凤爪刚好点齐。",
     stamp: "拼桌推荐",
     rating: 5,
-    foxNote: "每样都尝一口也不浪费，这顿点得刚刚好。",
+    foxNote: "人多拼桌最适合广式早茶，每样尝一口也不浪费。",
     demoCityId: "guangzhou",
     spotId: "gz-taotaoju",
     isPortrait: true,
   },
-  // 广州 · 第 2 天 (2026-10-20)
+  {
+    id: "demo-stk-gz-1",
+    source: "demo",
+    city: "广州",
+    dayKey: "广州:1",
+    dayShort: "19",
+    dayTitle: "第 1 天 · 西关早茶骑楼",
+    dateLabel: "2026-10-19",
+    placeName: "陶陶居 · 虾饺皇与蛋挞",
+    subtitle: "美食 · ★ 5.0",
+    category: "meal",
+    kindLabel: "早茶实拍",
+    photoUrl: "/demo-photos/gz-food.webp",
+    rawPhoto: "/demo-photos/gz-food.webp",
+    note: "一壶茉莉花茶配透亮虾饺皇和酥皮蛋挞，慢悠悠喝到十一点。",
+    stamp: "美味打卡",
+    rating: 5,
+    foxNote: "把节奏放慢一点，边喝早茶边聊才更自在。",
+    demoCityId: "guangzhou",
+    spotId: "gz-taotaoju",
+  },
+  {
+    id: "demo-stk-gz-yq1",
+    source: "demo",
+    city: "广州",
+    dayKey: "广州:1",
+    dayShort: "19",
+    dayTitle: "第 1 天 · 西关早茶骑楼",
+    dateLabel: "2026-10-19",
+    placeName: "永庆坊 · 6 人月亮桥",
+    subtitle: "全员合照 · 荔湾区",
+    category: "sight",
+    kindLabel: "全员合照",
+    photoUrl: "/demo-photos/gz-yongqing.webp",
+    rawPhoto: "/demo-photos/gz-yongqing.webp",
+    note: "西关骑楼遮荫又好走，在荔枝湾涌月亮桥前拍下全员合影。",
+    stamp: "到此一游",
+    rating: 4,
+    foxNote: "平路老街配河涌微风，全队走下来都很轻松。",
+    demoCityId: "guangzhou",
+    spotId: "gz-yongqing",
+    isPortrait: true,
+  },
+  {
+    id: "demo-stk-gz-yq2",
+    source: "demo",
+    city: "广州",
+    dayKey: "广州:1",
+    dayShort: "19",
+    dayTitle: "第 1 天 · 西关早茶骑楼",
+    dateLabel: "2026-10-19",
+    placeName: "永庆坊 · 满洲窗个人照",
+    subtitle: "个人照 · 荔湾区",
+    category: "sight",
+    kindLabel: "个人抓拍",
+    photoUrl: "/demo-photos/gz-yongqing-solo.webp",
+    rawPhoto: "/demo-photos/gz-yongqing-solo.webp",
+    note: "彩色满洲窗的光斑正好落到青石板上，朋友帮忙拍了单人照。",
+    stamp: "晴日微风",
+    rating: 5,
+    foxNote: "上午的光线打在满洲窗上特别温柔。",
+    demoCityId: "guangzhou",
+    spotId: "gz-yongqing",
+    isPortrait: true,
+  },
+  {
+    id: "demo-stk-gz-sm",
+    source: "demo",
+    city: "广州",
+    dayKey: "广州:1",
+    dayShort: "19",
+    dayTitle: "第 1 天 · 西关早茶骑楼",
+    dateLabel: "2026-10-19",
+    placeName: "沙面岛 · 榕树大道随拍",
+    subtitle: "好友随拍 · 荔湾区",
+    category: "sight",
+    kindLabel: "好友随拍",
+    photoUrl: "/demo-photos/gz-shamian.webp",
+    rawPhoto: "/demo-photos/gz-shamian.webp",
+    note: "午后买杯冰饮在大榕树荫下慢逛聊天，帮前面 4 位朋友抓拍。",
+    stamp: "慢逛留白",
+    rating: 5,
+    foxNote: "树荫步道凉快平整，走一下午也不累腿。",
+    demoCityId: "guangzhou",
+    spotId: "gz-shamian",
+    isPortrait: true,
+  },
+  {
+    id: "demo-stk-gz-hsj",
+    source: "demo",
+    city: "广州",
+    dayKey: "广州:1",
+    dayShort: "19",
+    dayTitle: "第 1 天 · 西关早茶骑楼",
+    dateLabel: "2026-10-19",
+    placeName: "惠食佳 · 滚烫啫啫煲",
+    subtitle: "美食 · ★ 4.0",
+    category: "meal",
+    kindLabel: "地道美食",
+    photoUrl: "/demo-photos/gz-huishijia.webp",
+    rawPhoto: "/demo-photos/gz-huishijia.webp",
+    note: "珠江南岸错峰取号没怎么排队，瓦煲开盖香气扑鼻配白灼菜心。",
+    stamp: "美味打卡",
+    rating: 4,
+    foxNote: "错峰吃老字号，省下排队时间全队心情更好。",
+    demoCityId: "guangzhou",
+    spotId: "gz-huishijia",
+  },
+
+  // ===== 广州 · 第 2 天 (2026-10-20 · 同一拨 6 人同行小队) =====
   {
     id: "demo-stk-gz-3",
     source: "demo",
@@ -214,16 +393,38 @@ const DEMO_STICKERS: StickerEntry[] = [
     dayShort: "20",
     dayTitle: "第 2 天 · 珠江夜景收官",
     dateLabel: "2026-10-20",
-    placeName: "广州塔 · 江畔大合照",
-    subtitle: "合照 · 海珠区",
+    placeName: "广州塔 · 6 人蓝调合照",
+    subtitle: "全员合照 · 海珠区",
     category: "sight",
-    kindLabel: "同行合照",
+    kindLabel: "全员合照",
     photoUrl: "/demo-photos/gz-canton.webp",
     rawPhoto: "/demo-photos/gz-canton.webp",
     note: "赶上蓝调时刻亮灯，吹着珠江晚风拍下 6 人收官大合照。",
     stamp: "晴日微风",
     rating: 5,
     foxNote: "把这晚的江风和合照留在手账里，下次再约。",
+    demoCityId: "guangzhou",
+    spotId: "gz-cantontower",
+    isPortrait: true,
+  },
+  {
+    id: "demo-stk-gz-3b",
+    source: "demo",
+    city: "广州",
+    dayKey: "广州:2",
+    dayShort: "20",
+    dayTitle: "第 2 天 · 珠江夜景收官",
+    dateLabel: "2026-10-20",
+    placeName: "广州塔 · 柠檬茶双人拍",
+    subtitle: "好友双拍 · 海珠区",
+    category: "sight",
+    kindLabel: "好友双拍",
+    photoUrl: "/demo-photos/gz-canton-pair.webp",
+    rawPhoto: "/demo-photos/gz-canton-pair.webp",
+    note: "大合照拍完后拿上手打柠檬茶，在江边栏杆补拍一张双人留念。",
+    stamp: "到此一游",
+    rating: 5,
+    foxNote: "同一片蓝调江景，全员和双人视角都留齐了。",
     demoCityId: "guangzhou",
     spotId: "gz-cantontower",
     isPortrait: true,
@@ -236,16 +437,16 @@ const DEMO_STICKERS: StickerEntry[] = [
     dayShort: "20",
     dayTitle: "第 2 天 · 珠江夜景收官",
     dateLabel: "2026-10-20",
-    placeName: "海心沙 · 甜品歇脚",
-    subtitle: "美食 · ★ 4.0",
+    placeName: "珠江畔 · 广式糖水歇脚",
+    subtitle: "糖水 · ★ 4.0",
     category: "rest",
     kindLabel: "歇脚留白",
-    photoUrl: "/demo-photos/gz-food.webp",
-    rawPhoto: "/demo-photos/gz-food.webp",
-    note: "走完江边坐下喝口热茶吃蛋挞，聊完这两天最喜欢的一站。",
+    photoUrl: "/demo-photos/gz-dessert.webp",
+    rawPhoto: "/demo-photos/gz-dessert.webp",
+    note: "走完江边拐进老店点了红豆双皮奶和杨枝甘露，聊完这两天最爱的一站。",
     stamp: "慢逛留白",
     rating: 4,
-    foxNote: "留白也是行程的一部分，这趟收官很舒服。",
+    foxNote: "用一碗甜滋滋的糖水收官，返程地铁都在约下次。",
     demoCityId: "guangzhou",
     spotId: "gz-huishijia",
   },
@@ -278,6 +479,83 @@ const STICKER_LAYOUT_PRESETS = [
   },
 ] as const;
 
+const REFLECTION_STORAGE_KEY = "synctrip_journal_reflections_v1";
+
+interface DayReflectionPreset {
+  moodTag: string;
+  text: string;
+  foxMemo: string;
+}
+
+const DEFAULT_DAY_REFLECTIONS: Record<string, DayReflectionPreset> = {
+  "南京:1": {
+    moodTag: "慢逛 · 不累腿",
+    text: "刚落地大家节奏还有点不一样，先用一碗热乎乎的鸭血粉丝汤把步调拉齐。傍晚去老门东全是平路，不用赶打卡点，边走边聊反而拍到了最自然的大合照；晚上拼桌点一桌金陵菜，每人想吃的都照顾到了。",
+    foxMemo: "今天吃得热乎、路也平缓，大家都没喊累。",
+  },
+  "南京:2": {
+    moodTag: "松弛 · 留白日",
+    text: "睡到自然醒才慢悠悠去玄武湖，在湖边长椅晒太阳聊了一小时，谁都没觉得是在浪费时间。返程前顺路吃碗汤包垫肚子，这趟两日游结束得很舒服，也没把人逛散架。",
+    foxMemo: "留出一点放空的空白，往往是回来后最记得的半天。",
+  },
+  "广州:1": {
+    moodTag: "早茶 · 拼桌开心",
+    text: "一顿早茶从九点喝到十一点，六人围桌把虾饺、红米肠、烧卖和蛋挞都尝了一遍也不浪费。下午躲进西关骑楼和沙面榕树荫里慢慢逛，完全没有赶特种兵的焦虑。",
+    foxMemo: "能一起拼桌分着吃的朋友，出门通常都很合拍。",
+  },
+  "广州:2": {
+    moodTag: "江风 · 完美收官",
+    text: "傍晚在海心沙吹着风等广州塔亮灯，拍完六人收官大合照和柠檬茶双人照，又拐进老店吃碗红豆双皮奶复盘这两天。各自想去的点都兼顾到了，返程地铁上大家已经在约下一趟。",
+    foxMemo: "有商有量走完这一趟，已替你们把这两页收进手账本。",
+  },
+  "南京:ALL": {
+    moodTag: "两日小结",
+    text: "5 人同行两天没排满特种兵行程，吃到了鸭血粉丝、金陵菜和现蒸汤包，也在老门东、秦淮河和玄武湖留下了全员合照与抓拍。最重要的是大家都能按舒服的步调走，没有谁硬撑。",
+    foxMemo: "南京 2 天 9 枚贴纸已收齐，同一拨 5 人的秋日回忆都在这里。",
+  },
+  "广州:ALL": {
+    moodTag: "两日小结",
+    text: "这趟广州 6 人小队一半时间在喝早茶、吃啫啫煲和糖水，一半时间在骑楼、沙面和珠江边吹风。人多拼桌反而更省心，想吃早茶的、想拍夜景的都满足了。",
+    foxMemo: "广州 2 天 9 枚贴纸已收齐，岭南慢节奏很适合结伴。",
+  },
+  "ALL:ALL": {
+    moodTag: "旅途总记",
+    text: "翻回去看最先想起来的，往往不是打了多少个热门地标，而是哪一顿一起分着吃完的热汤面、哪一条吹着风聊完的平路老街。",
+    foxMemo: "每次出门都少一点迁就、多一点自在，下一站我继续陪你们排。",
+  },
+};
+
+function wrapSimpleText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const ch of text) {
+    if (ch === "\n") {
+      lines.push(line);
+      line = "";
+      continue;
+    }
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    kept[maxLines - 1] = `${kept[maxLines - 1].slice(0, -1)}…`;
+    return kept;
+  }
+  return lines;
+}
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -299,12 +577,16 @@ async function exportLooseLeafPagePng(opts: {
   heading: string;
   dateLine: string;
   countText: string;
+  reflection?: string;
+  foxMemo?: string;
   entries: StickerEntry[];
 }) {
   const showEntries = opts.entries.slice(0, 6);
   const rows = Math.max(1, Math.ceil(showEntries.length / 2));
+  const hasReflection = Boolean(opts.reflection?.trim());
+  const reflOffset = hasReflection ? 210 : 0;
   const W = 1080;
-  const H = Math.max(1320, 390 + rows * 410 + 130);
+  const H = Math.max(1380, 380 + reflOffset + rows * 445 + 130);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -350,14 +632,43 @@ async function exportLooseLeafPagePng(opts: {
   ctx.font = '600 28px "PingFang SC", sans-serif';
   ctx.fillText(opts.countText, 120, 258);
 
+  // 可选：今日同行感想便签
+  if (hasReflection && opts.reflection) {
+    ctx.save();
+    ctx.fillStyle = "rgba(251, 246, 234, 0.94)";
+    ctx.strokeStyle = "#E5DAC5";
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 120, 290, W - 184, 176, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#8C6937";
+    ctx.font = '600 22px "PingFang SC", sans-serif';
+    ctx.fillText("今日同行感想", 152, 326);
+
+    ctx.fillStyle = "#3F342A";
+    ctx.font = '400 25px "Songti SC", "STSong", "PingFang SC", serif';
+    const rLines = wrapSimpleText(ctx, opts.reflection.trim(), W - 250, 2);
+    rLines.forEach((ln, idx) => {
+      ctx.fillText(ln, 152, 368 + idx * 38);
+    });
+
+    if (opts.foxMemo?.trim()) {
+      ctx.fillStyle = "#2A6051";
+      ctx.font = '500 21px "PingFang SC", sans-serif';
+      ctx.fillText(`知伴小记：${opts.foxMemo.trim().slice(0, 36)}`, 152, 446);
+    }
+    ctx.restore();
+  }
+
   // 贴纸网格（2 列）
   const colW = 410;
   const imgW = 340;
   const imgH = 255;
   const startX = 128;
-  const startY = 324;
+  const startY = 320 + reflOffset;
   const gapX = 56;
-  const rowH = 400;
+  const rowH = 440;
   const tilts = [-0.032, 0.028, 0.024, -0.028, -0.02, 0.026];
   const tapeColors = [
     "rgba(238,212,186,0.86)",
@@ -447,7 +758,14 @@ async function exportLooseLeafPagePng(opts: {
 
     ctx.fillStyle = "#8C8174";
     ctx.font = '400 22px "PingFang SC", sans-serif';
-    ctx.fillText(item.subtitle.slice(0, 18), cx, cy + imgH / 2 + 98);
+    ctx.fillText(item.subtitle.slice(0, 18), cx, cy + imgH / 2 + 96);
+
+    if (item.note?.trim()) {
+      ctx.fillStyle = "#5F5448";
+      ctx.font = '400 20px "Songti SC", "STSong", "PingFang SC", serif';
+      const nLine = wrapSimpleText(ctx, `“${item.note.trim()}”`, colW - 12, 1)[0];
+      if (nLine) ctx.fillText(nLine, cx, cy + imgH / 2 + 129);
+    }
   }
 
   // 页脚
@@ -515,6 +833,26 @@ export function TravelStickerJournal({
   const [exportingPage, setExportingPage] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [zhihuDraftCopied, setZhihuDraftCopied] = useState(false);
+  const [customReflections, setCustomReflections] = useState<
+    Record<string, string>
+  >({});
+  const [editingReflection, setEditingReflection] = useState(false);
+  const [reflectionDraft, setReflectionDraft] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(REFLECTION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          setCustomReflections(parsed as Record<string, string>);
+        }
+      }
+    } catch {
+      // ignore storage read error
+    }
+  }, []);
 
   // 快速贴纸弹窗状态
   const [composerOpen, setComposerOpen] = useState(false);
@@ -652,11 +990,17 @@ export function TravelStickerJournal({
     ? (formFoxCustom ?? foxCandidates[formFoxIdx % foxCandidates.length] ?? "").trim()
     : "";
 
-  function showNotice(msg: string) {
+  function showNotice(msg: string, durationMs = 3200) {
     setToast(msg);
     window.setTimeout(() => {
-      setToast((cur) => (cur === msg ? null : cur));
-    }, 3200);
+      setToast((cur) => {
+        if (cur === msg) {
+          setZhihuDraftCopied(false);
+          return null;
+        }
+        return cur;
+      });
+    }, durationMs);
   }
 
   function openComposer(prefill?: {
@@ -842,6 +1186,46 @@ export function TravelStickerJournal({
     }
   }
 
+  const reflectionKey =
+    effectiveDayKey === "ALL" ? `${effectiveCity}:ALL` : effectiveDayKey;
+  const defaultReflection: DayReflectionPreset =
+    DEFAULT_DAY_REFLECTIONS[reflectionKey] ?? {
+      moodTag: "随手记",
+      text: `在${effectiveCity === "ALL" ? "这几座城市" : effectiveCity}按舒服的节奏慢慢逛了一天，把好吃的和好玩的都贴在这页留念。`,
+      foxMemo: "点右上角「编辑感想」，可以写下你们这一天最难忘的小插曲。",
+    };
+  const currentReflectionText =
+    customReflections[reflectionKey] ?? defaultReflection.text;
+  const hasCustomReflection = Object.prototype.hasOwnProperty.call(
+    customReflections,
+    reflectionKey
+  );
+
+  useEffect(() => {
+    setEditingReflection(false);
+  }, [reflectionKey]);
+
+  function saveReflection(nextText: string) {
+    const trimmed = nextText.trim();
+    const updated = { ...customReflections };
+    if (!trimmed) {
+      delete updated[reflectionKey];
+    } else {
+      updated[reflectionKey] = trimmed.slice(0, 260);
+    }
+    setCustomReflections(updated);
+    try {
+      window.localStorage.setItem(
+        REFLECTION_STORAGE_KEY,
+        JSON.stringify(updated)
+      );
+    } catch {
+      // ignore storage write error
+    }
+    setEditingReflection(false);
+    showNotice(trimmed ? "已保存这一页的旅行感想。" : "已恢复示例感想。");
+  }
+
   async function handleExportPage() {
     if (visibleEntries.length === 0) return;
     setExportingPage(true);
@@ -857,6 +1241,8 @@ export function TravelStickerJournal({
           ? `${activeDayMeta.dateLabel} · ${activeDayMeta.title}`
           : `已收藏 ${visibleEntries.length} 枚旅途贴纸`,
         countText: `共贴下 ${visibleEntries.length} 枚记忆贴纸`,
+        reflection: currentReflectionText,
+        foxMemo: defaultReflection.foxMemo,
         entries: visibleEntries,
       });
       showNotice("整页高清活页手账图已开始下载。");
@@ -864,6 +1250,40 @@ export function TravelStickerJournal({
       showNotice("导出整页手账失败，请重试。");
     } finally {
       setExportingPage(false);
+    }
+  }
+
+  async function handleCopyZhihuRecap() {
+    if (visibleEntries.length === 0) return;
+    const titleLine = activeDayMeta
+      ? `【${activeDayMeta.city}结伴复盘 · ${activeDayMeta.title}】`
+      : effectiveCity === "ALL"
+        ? "【我的结伴旅行避坑与随记】"
+        : `【${effectiveCity}结伴旅行整趟复盘】`;
+    const bullets = visibleEntries
+      .slice(0, 8)
+      .map((e, i) => {
+        const star = e.rating ? `（${e.rating}.0★）` : "";
+        return `${i + 1}. ${e.placeName}${star}：${e.note}`;
+      })
+      .join("\n");
+    const draft = [
+      titleLine,
+      currentReflectionText,
+      "",
+      "本页打卡与体验：",
+      bullets,
+      "",
+      `知伴小记：${defaultReflection.foxMemo}`,
+      "#和朋友一起旅行 #旅行避坑 #知伴SyncTrip",
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(draft);
+      setZhihuDraftCopied(true);
+      showNotice("已复制知乎复盘草稿，可点右侧按钮去知乎手动粘贴发想法。", 8000);
+    } catch {
+      showNotice("复制未成功，请检查浏览器剪贴板权限。");
     }
   }
 
@@ -999,13 +1419,27 @@ export function TravelStickerJournal({
       </div>
 
       {toast && (
-        <p
+        <div
           role="status"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#C7E0D5] bg-[#EAF5F0] px-4 py-2 text-xs font-medium text-[#1E5447]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C7E0D5] bg-[#EAF5F0] px-4 py-2 text-xs font-medium text-[#1E5447]"
         >
-          <Check className="h-3.5 w-3.5" />
-          {toast}
-        </p>
+          <span className="inline-flex items-center gap-1.5">
+            <Check className="h-3.5 w-3.5 shrink-0" />
+            {toast}
+          </span>
+          {zhihuDraftCopied && (
+            <a
+              href="https://www.zhihu.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setZhihuDraftCopied(false)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#056DE8] px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-[#045AC2]"
+            >
+              打开知乎粘贴发布
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+        </div>
       )}
 
       {/* 活页横线贴纸纸面（左侧装订圆孔 + 白边虚线贴纸网格） */}
@@ -1069,21 +1503,132 @@ export function TravelStickerJournal({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={exportingPage || visibleEntries.length === 0}
-            onClick={() => void handleExportPage()}
-            title="把这一页活页贴纸整张导出为高清 PNG"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#DFD6C5] bg-white/92 px-3 py-1.5 text-[11px] font-semibold text-[#4A3B2D] shadow-2xs transition hover:border-[#244D43]/40 hover:bg-[#F2F7F4] hover:text-[#1E4F42] disabled:opacity-50"
-          >
-            {exportingPage ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Download className="h-3.5 w-3.5" />
-            )}
-            {exportingPage ? "生成中..." : "整页导出"}
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={visibleEntries.length === 0}
+              onClick={() => void handleCopyZhihuRecap()}
+              title="把本页贴纸与同行感想整理为知乎复盘草稿并复制（手动粘贴，不自动群发）"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#CBE0F8] bg-[#EEF5FE] px-3 py-1.5 text-[11px] font-semibold text-[#056DE8] shadow-2xs transition hover:bg-[#E1EEFD] disabled:opacity-50"
+            >
+              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-xs bg-[#056DE8] text-[8.5px] font-bold text-white">
+                知
+              </span>
+              发知乎复盘
+            </button>
+            <button
+              type="button"
+              disabled={exportingPage || visibleEntries.length === 0}
+              onClick={() => void handleExportPage()}
+              title="把这一页活页贴纸整张导出为高清 PNG"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#DFD6C5] bg-white/92 px-3 py-1.5 text-[11px] font-semibold text-[#4A3B2D] shadow-2xs transition hover:border-[#244D43]/40 hover:bg-[#F2F7F4] hover:text-[#1E4F42] disabled:opacity-50"
+            >
+              {exportingPage ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              {exportingPage ? "生成中..." : "整页导出"}
+            </button>
+          </div>
         </div>
+
+        {/* 今日同行感想便签（带纸胶带，支持点击编辑并本地保存） */}
+        {visibleEntries.length > 0 && (
+          <div className="relative mt-5 rounded-2xl border border-[#E8DEC9] bg-gradient-to-br from-[#FFFDF7] via-[#FBF6EA]/95 to-[#F2F8F4]/85 px-4 py-3.5 shadow-[0_4px_14px_rgba(62,47,35,0.04)]">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-1.5 left-6 h-2.5 w-12 -rotate-2 rounded-xs bg-[#EED4BA]/82 backdrop-blur-2xs"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A5B2A]">
+                  <PenLine className="h-3 w-3" />
+                  {effectiveDayKey === "ALL" ? "整趟旅行感想" : "今日同行感想"}
+                </span>
+                <span className="rounded-full border border-[#E7DAC0] bg-white/85 px-2 py-0.5 text-[10px] font-medium text-[#7C6742]">
+                  {defaultReflection.moodTag}
+                </span>
+                {!hasCustomReflection && showDemo && (
+                  <span className="text-[10px] text-[#9E9282]">示例随记</span>
+                )}
+              </div>
+
+              {!editingReflection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReflectionDraft(currentReflectionText);
+                    setEditingReflection(true);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E2D8C5] bg-white/90 px-2.5 py-0.5 text-[10.5px] font-medium text-[#52463A] transition hover:border-[#244D43]/40 hover:text-[#1E4F42]"
+                >
+                  <PenLine className="h-2.5 w-2.5" />
+                  写我的感想
+                </button>
+              )}
+            </div>
+
+            {editingReflection ? (
+              <div className="mt-2.5 space-y-2">
+                <textarea
+                  rows={3}
+                  maxLength={260}
+                  value={reflectionDraft}
+                  onChange={(e) => setReflectionDraft(e.target.value)}
+                  placeholder="写几句这一天印象最深的美食、风景或和朋友相处的小瞬间..."
+                  className="font-editorial w-full resize-none rounded-xl border border-[#DCD1BC] bg-white px-3 py-2 text-[13px] leading-relaxed text-[#3B3026] focus:border-[#244D43]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] text-[#8E8376]">
+                    {reflectionDraft.length}/260 · 仅保存在当前浏览器
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {hasCustomReflection && (
+                      <button
+                        type="button"
+                        onClick={() => saveReflection("")}
+                        className="cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] text-[#7D7367] hover:bg-[#F1ECE1]"
+                      >
+                        恢复示例
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setEditingReflection(false)}
+                      className="cursor-pointer rounded-full border border-[#DFD7C8] bg-white px-3 py-1 text-[10.5px] font-medium text-[#5C5349] hover:bg-[#F4EFE6]"
+                    >
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => saveReflection(reflectionDraft)}
+                      className="cursor-pointer rounded-full bg-[#244D43] px-3 py-1 text-[10.5px] font-semibold text-white hover:bg-[#1B3C34]"
+                    >
+                      保存感想
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="font-editorial mt-2 text-[13px] leading-[1.8] text-[#3F342A]">
+                {currentReflectionText}
+              </p>
+            )}
+
+            <div className="mt-2.5 flex items-center gap-2 border-t border-dashed border-[#E6DBC7] pt-2 text-[11px] text-[#2F5D4E]">
+              <img
+                src="/mascot/v7-poses/04_happy.png"
+                alt="知伴"
+                className="h-5 w-5 shrink-0 rounded-full border border-[#DFD5C2] bg-white object-cover object-top"
+              />
+              <span className="leading-snug">
+                <strong className="mr-1 font-semibold">知伴小记：</strong>
+                {defaultReflection.foxMemo}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* 贴纸墙主体 */}
         {loading ? (
@@ -1115,7 +1660,7 @@ export function TravelStickerJournal({
         ) : (
           <div
             className={`mt-7 grid gap-x-5 gap-y-8 sm:gap-x-8 sm:gap-y-10 ${
-              effectiveDayKey === "ALL" && visibleEntries.length >= 5
+              visibleEntries.length === 3 || visibleEntries.length >= 5
                 ? "grid-cols-2 sm:grid-cols-3"
                 : "grid-cols-2"
             }`}
@@ -1155,13 +1700,18 @@ export function TravelStickerJournal({
                     />
                   </div>
 
-                  {/* 居中手账标题与轻副标 */}
+                  {/* 居中手账标题、轻副标与一句话短感想 */}
                   <span className="font-editorial mt-3.5 line-clamp-1 text-[13.5px] font-bold text-[#3D3127] group-hover:text-[#1D5446] sm:text-[15px]">
                     {entry.placeName}
                   </span>
                   <span className="mt-0.5 text-[11px] text-[#8E8376]">
                     {entry.subtitle}
                   </span>
+                  {entry.note && (
+                    <span className="font-editorial mt-1.5 line-clamp-2 max-w-[232px] text-[11.5px] leading-relaxed text-[#5E5347]">
+                      “{entry.note}”
+                    </span>
+                  )}
                 </button>
               );
             })}

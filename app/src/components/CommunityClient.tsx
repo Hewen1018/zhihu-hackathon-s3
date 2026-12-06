@@ -53,10 +53,12 @@ interface ZhihuResponse {
 
 const KNOWN_CITIES = new Set(["杭州", "广州", "哈尔滨", "四川", "南京"]);
 const QUICK_ZHIHU_TOPICS = [
-  "杭州 朋友旅游 避坑",
-  "哈尔滨 中央大街 穿搭",
-  "广州 早茶 永庆坊",
   "和朋友旅游 怎么不吵架",
+  "预算不同 旅游怎么AA不尴尬",
+  "杭州 朋友旅游 避坑",
+  "广州 早茶 永庆坊 排队",
+  "哈尔滨 中央大街 穿搭",
+  "四川 成都 慢逛 避坑",
 ];
 
 const RATING_LABELS: Record<number, string> = {
@@ -162,8 +164,8 @@ export function CommunityClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
-  // Zhihu bridge panel
-  const [zhihuOpen, setZhihuOpen] = useState(false);
+  // Zhihu bridge panel（默认展开，让知乎真实避坑检索直接可见可用）
+  const [zhihuOpen, setZhihuOpen] = useState(true);
   const [zhihuQuery, setZhihuQuery] = useState("杭州 朋友旅游 避坑");
   const [zhihuLoading, setZhihuLoading] = useState(false);
   const [zhihuResult, setZhihuResult] = useState<ZhihuResponse | null>(null);
@@ -623,7 +625,7 @@ export function CommunityClient({
                   联动知乎社区 · 查真实避坑讨论
                 </h2>
                 <p className="text-[11px] text-[#66736D]">
-                  搜索站内攻略讨论，或复制下方任意动态去知乎发想法（手动粘贴，不自动群发）
+                  把知乎理性复盘变成小队协商的“第三方依据”；走完后也可一键复制动态或手账感想，手动粘贴回知乎发想法
                 </p>
               </div>
             </div>

@@ -457,49 +457,375 @@ export interface DemoGroupPhoto {
   caption: string;
   dateLabel: string;
   src: string;
+  label?: string;
+  featured?: boolean;
 }
 
-/** 足迹页预置 AI 生成好友合照（均明确标注「AI 示例合照」，不冒充真实用户私密照片） */
+export interface DemoSpotPhoto {
+  id: string;
+  src: string;
+  label: string;
+  title: string;
+  caption: string;
+  dateLabel: string;
+  cityName: string;
+}
+
+/**
+ * 每个示例地点的专属场景照片（南京固定 5 人秋装小队，广州固定另一拨 6 人小队，互不混淆）。
+ * 重点景点/餐厅支持 2 张不同视角（如「全员合照 + 个人/好友抓拍」或「拼桌合照 + 菜品实拍」）。
+ */
+export const DEMO_SPOT_PHOTOS: Record<string, DemoSpotPhoto[]> = {
+  // ===== 南京 · 2026-11-15 ~ 11-16（5 人同行小队） =====
+  "nj-laomendong": [
+    {
+      id: "sp-nj-lmd-1",
+      src: "/demo-photos/nj-laomendong.webp",
+      label: "全员合照",
+      title: "老门东 · 5 人老巷傍晚合照",
+      caption: "5 人同行，趁亮灯前在青砖老巷和银杏树下拍的全员留念。",
+      dateLabel: "2026-11-15",
+      cityName: "南京",
+    },
+    {
+      id: "sp-nj-lmd-2",
+      src: "/demo-photos/nj-laomendong-solo.webp",
+      label: "个人抓拍",
+      title: "老门东 · 银杏巷回头个人照",
+      caption: "走在后面顺手帮我抓拍的一张，落日灯光刚打在青砖墙上。",
+      dateLabel: "2026-11-15",
+      cityName: "南京",
+    },
+  ],
+  "nj-fuzimiao": [
+    {
+      id: "sp-nj-fzm-1",
+      src: "/demo-photos/nj-fuzimiao.webp",
+      label: "全员合照",
+      title: "夫子庙 · 秦淮河蓝调夜色合照",
+      caption: "傍晚亮灯后沿着秦淮河栏杆慢走，背后刚好有画舫慢慢划过。",
+      dateLabel: "2026-11-15",
+      cityName: "南京",
+    },
+  ],
+  "nj-dapaidang": [
+    {
+      id: "sp-nj-dpd-1",
+      src: "/demo-photos/nj-dapaidang-group.webp",
+      label: "拼桌合照",
+      title: "南京大牌档 · 5 人围桌晚餐",
+      caption: "走完老城南坐进暖灯酒楼，举杯喝口热茶分着吃一桌金陵菜。",
+      dateLabel: "2026-11-15",
+      cityName: "南京",
+    },
+    {
+      id: "sp-nj-dpd-2",
+      src: "/demo-photos/nj-dapaidang-food.webp",
+      label: "菜品实拍",
+      title: "南京大牌档 · 美龄粥与盐水鸭",
+      caption: "一人点两样拼桌分食：美龄粥、盐水鸭、烤鸭包和糖芋苗都没踩雷。",
+      dateLabel: "2026-11-15",
+      cityName: "南京",
+    },
+  ],
+  "nj-xiaopanji": [
+    {
+      id: "sp-nj-xpj-1",
+      src: "/demo-photos/nj-food.webp",
+      label: "美食实拍",
+      title: "小潘记 · 鸭血粉丝汤配锅贴",
+      caption: "刚落地先把胃安顿好，出餐很快、热汤配脆底锅贴很顶饱。",
+      dateLabel: "2026-11-15",
+      cityName: "南京",
+    },
+  ],
+  "nj-liji": [
+    {
+      id: "sp-nj-lj-1",
+      src: "/demo-photos/nj-liji.webp",
+      label: "美食实拍",
+      title: "李记清真馆 · 牛肉锅贴与馄饨",
+      caption: "外皮煎得金黄焦脆、肉汁很足，配一碗带辣油的牛肉馄饨很暖和。",
+      dateLabel: "2026-11-15",
+      cityName: "南京",
+    },
+  ],
+  "nj-xuanwuhu": [
+    {
+      id: "sp-nj-xwh-1",
+      src: "/demo-photos/nj-xuanwu-group.webp",
+      label: "全员合照",
+      title: "玄武湖 · 5 人环湖晴日合影",
+      caption: "第 2 天睡到自然醒才出门，拿上热咖啡沿湖边平路慢慢走。",
+      dateLabel: "2026-11-16",
+      cityName: "南京",
+    },
+    {
+      id: "sp-nj-xwh-2",
+      src: "/demo-photos/nj-xuanwu-bench.webp",
+      label: "好友互拍",
+      title: "玄武湖 · 湖边长椅晒太阳",
+      caption: "两位朋友坐在柳树下长椅聊了一小时，顺手记录下最松弛的半天。",
+      dateLabel: "2026-11-16",
+      cityName: "南京",
+    },
+  ],
+  "nj-jiming": [
+    {
+      id: "sp-nj-jm-1",
+      src: "/demo-photos/nj-jiming.webp",
+      label: "美食实拍",
+      title: "鸡鸣汤包 · 现蒸菊花汤包",
+      caption: "逛完玄武湖顺路吃两笼热汤包，配姜丝镇江醋和热豆浆很舒服。",
+      dateLabel: "2026-11-16",
+      cityName: "南京",
+    },
+  ],
+  "nj-xianfeng": [
+    {
+      id: "sp-nj-xf-1",
+      src: "/demo-photos/nj-xianfeng.webp",
+      label: "好友随拍",
+      title: "先锋书店 · 车库黄线旁翻书",
+      caption: "下午躲进地下车库书店盖章挑明信片，安静歇脚不费腿。",
+      dateLabel: "2026-11-16",
+      cityName: "南京",
+    },
+  ],
+  "nj-njbwy": [
+    {
+      id: "sp-nj-bwy-1",
+      src: "/demo-photos/nj-njbwy.webp",
+      label: "风景实拍",
+      title: "南京博物院 · 秋日银杏广场",
+      caption: "晴朗秋日午后的仿辽大殿，两侧银杏黄得正好。",
+      dateLabel: "2026-11-16",
+      cityName: "南京",
+    },
+  ],
+
+  // ===== 广州 · 2026-10-19 ~ 10-20（另一拨 6 人同行小队） =====
+  "gz-yongqing": [
+    {
+      id: "sp-gz-yq-1",
+      src: "/demo-photos/gz-yongqing.webp",
+      label: "全员合照",
+      title: "永庆坊 · 6 人月亮桥合照",
+      caption: "西关骑楼平路遮荫又好走，在荔枝湾涌月亮桥前拍齐 6 人合影。",
+      dateLabel: "2026-10-19",
+      cityName: "广州",
+    },
+    {
+      id: "sp-gz-yq-2",
+      src: "/demo-photos/gz-yongqing-solo.webp",
+      label: "个人抓拍",
+      title: "永庆坊 · 满洲窗老巷个人照",
+      caption: "上午阳光透过彩色满洲窗洒在青石板上，朋友帮忙留了一张单人照。",
+      dateLabel: "2026-10-19",
+      cityName: "广州",
+    },
+  ],
+  "gz-taotaoju": [
+    {
+      id: "sp-gz-ttj-1",
+      src: "/demo-photos/gz-taotaoju-group.webp",
+      label: "拼桌合照",
+      title: "陶陶居 · 6 人满洲窗早茶",
+      caption: "6 个人围一桌喝早茶，虾饺、烧卖、红米肠、凤爪每样都点得开。",
+      dateLabel: "2026-10-19",
+      cityName: "广州",
+    },
+    {
+      id: "sp-gz-ttj-2",
+      src: "/demo-photos/gz-food.webp",
+      label: "美食实拍",
+      title: "陶陶居 · 虾饺皇与蛋挞",
+      caption: "一壶热茶配透亮虾饺皇和酥皮蛋挞，慢悠悠喝到十一点。",
+      dateLabel: "2026-10-19",
+      cityName: "广州",
+    },
+  ],
+  "gz-shamian": [
+    {
+      id: "sp-gz-sm-1",
+      src: "/demo-photos/gz-shamian.webp",
+      label: "好友随拍",
+      title: "沙面岛 · 榕树大道午后漫步",
+      caption: "午后买杯冰饮在大榕树荫下边走边聊，顺手拍下同行的 4 位朋友。",
+      dateLabel: "2026-10-19",
+      cityName: "广州",
+    },
+  ],
+  "gz-huishijia": [
+    {
+      id: "sp-gz-hsj-1",
+      src: "/demo-photos/gz-huishijia.webp",
+      label: "美食实拍",
+      title: "惠食佳 · 滚烫啫啫煲",
+      caption: "揭开瓦煲盖那一刻香气扑鼻，配一盘清爽的白灼菜心刚合适。",
+      dateLabel: "2026-10-19",
+      cityName: "广州",
+    },
+  ],
+  "gz-bingsheng": [
+    {
+      id: "sp-gz-bs-1",
+      src: "/demo-photos/gz-bingsheng.webp",
+      label: "美食实拍",
+      title: "炳胜品味 · 黑叉烧与菠萝包",
+      caption: "脆皮大菠萝包配焦香黑叉烧，吃完散步就能走到海心沙看塔。",
+      dateLabel: "2026-10-20",
+      cityName: "广州",
+    },
+  ],
+  "gz-cantontower": [
+    {
+      id: "sp-gz-ct-1",
+      src: "/demo-photos/gz-canton.webp",
+      label: "全员合照",
+      title: "广州塔 · 6 人珠江畔蓝调合照",
+      caption: "傍晚吹着江风等对岸广州塔亮灯，蓝调时刻拍下收官大合照。",
+      dateLabel: "2026-10-20",
+      cityName: "广州",
+    },
+    {
+      id: "sp-gz-ct-2",
+      src: "/demo-photos/gz-canton-pair.webp",
+      label: "好友双拍",
+      title: "广州塔 · 柠檬茶江畔双人照",
+      caption: "拍完大合照后，拿上手打柠檬茶在江边栏杆补拍一张双人留念。",
+      dateLabel: "2026-10-20",
+      cityName: "广州",
+    },
+  ],
+  "gz-chenjiaci": [
+    {
+      id: "sp-gz-cjc-1",
+      src: "/demo-photos/gz-chenjiaci.webp",
+      label: "风景实拍",
+      title: "陈家祠 · 岭南灰塑与庭院",
+      caption: "抬头看屋脊陶塑和灰塑细节特别耐看，院子集中不累腿。",
+      dateLabel: "2026-10-19",
+      cityName: "广州",
+    },
+  ],
+  "gz-beijinglu": [
+    {
+      id: "sp-gz-bjl-1",
+      src: "/demo-photos/gz-beijinglu.webp",
+      label: "风景实拍",
+      title: "北京路 · 千年古道与暮色",
+      caption: "玻璃罩下的宋代古道一路通向亮灯的大佛寺，骑楼下逛着很自在。",
+      dateLabel: "2026-10-20",
+      cityName: "广州",
+    },
+  ],
+  "gz-dongshankou": [
+    {
+      id: "sp-gz-dsk-1",
+      src: "/demo-photos/gz-dongshankou.webp",
+      label: "好友随拍",
+      title: "东山口 · 红砖洋房买咖啡",
+      caption: "另外两位朋友拐进红砖老巷买冰美式，树影打在墙上特别出片。",
+      dateLabel: "2026-10-20",
+      cityName: "广州",
+    },
+  ],
+};
+
+/** 同行合照汇总（每趟旅程严格保持同一拨朋友：南京 5 人小队 / 广州 6 人小队） */
 export const DEMO_GROUP_PHOTOS: DemoGroupPhoto[] = [
   {
     id: "grp-nj-laomendong",
     cityId: "nanjing",
     cityName: "南京",
     spotId: "nj-laomendong",
-    title: "老门东 · 城墙老巷傍晚大合照",
+    title: "老门东 · 5 人老巷合照",
     caption: "5 人同行，趁亮灯前在青砖老巷和银杏树下拍的全员留念。",
     dateLabel: "2026-11-15",
     src: "/demo-photos/nj-laomendong.webp",
+    label: "全员合照",
+    featured: true,
+  },
+  {
+    id: "grp-nj-fuzimiao",
+    cityId: "nanjing",
+    cityName: "南京",
+    spotId: "nj-fuzimiao",
+    title: "夫子庙 · 秦淮河夜色合照",
+    caption: "傍晚沿着秦淮河栏杆吹风，画舫亮灯时拍下第 1 晚合照。",
+    dateLabel: "2026-11-15",
+    src: "/demo-photos/nj-fuzimiao.webp",
+    label: "全员合照",
+  },
+  {
+    id: "grp-nj-dapaidang",
+    cityId: "nanjing",
+    cityName: "南京",
+    spotId: "nj-dapaidang",
+    title: "南京大牌档 · 5 人拼桌",
+    caption: "一人点两样分着吃，举杯喝热茶聊完第 1 天最喜欢的片段。",
+    dateLabel: "2026-11-15",
+    src: "/demo-photos/nj-dapaidang-group.webp",
+    label: "拼桌合照",
   },
   {
     id: "grp-nj-xuanwuhu",
     cityId: "nanjing",
     cityName: "南京",
     spotId: "nj-xuanwuhu",
-    title: "玄武湖 · 环湖城墙晴日合照",
-    caption: "第 2 天上午沿着湖边平路慢走，远眺紫金山顺手来了一张。",
+    title: "玄武湖 · 5 人环湖合照",
+    caption: "第 2 天上午沿着湖边平路慢走，远眺明城墙与紫金山顺手合影。",
     dateLabel: "2026-11-16",
-    src: "/demo-photos/nj-xuanwu.webp",
+    src: "/demo-photos/nj-xuanwu-group.webp",
+    label: "全员合照",
+    featured: true,
+  },
+  {
+    id: "grp-gz-taotaoju",
+    cityId: "guangzhou",
+    cityName: "广州",
+    spotId: "gz-taotaoju",
+    title: "陶陶居 · 6 人早茶拼桌",
+    caption: "睡醒集合在满洲窗下喝早茶，6 人围桌把点心尝了个遍。",
+    dateLabel: "2026-10-19",
+    src: "/demo-photos/gz-taotaoju-group.webp",
+    label: "拼桌合照",
+    featured: true,
+  },
+  {
+    id: "grp-gz-yongqing",
+    cityId: "guangzhou",
+    cityName: "广州",
+    spotId: "gz-yongqing",
+    title: "永庆坊 · 6 人月亮桥合照",
+    caption: "西关骑楼老街平路好走，在荔枝湾涌月亮桥前留念。",
+    dateLabel: "2026-10-19",
+    src: "/demo-photos/gz-yongqing.webp",
+    label: "全员合照",
+  },
+  {
+    id: "grp-gz-shamian",
+    cityId: "guangzhou",
+    cityName: "广州",
+    spotId: "gz-shamian",
+    title: "沙面岛 · 榕树大道随拍",
+    caption: "午后拿上冰饮在榕树荫下边走边聊，帮同行的朋友抓拍一张。",
+    dateLabel: "2026-10-19",
+    src: "/demo-photos/gz-shamian.webp",
+    label: "好友随拍",
   },
   {
     id: "grp-gz-canton",
     cityId: "guangzhou",
     cityName: "广州",
     spotId: "gz-cantontower",
-    title: "海心沙 · 珠江畔广州塔大合照",
-    caption: "一群人傍晚吹着江风等对岸广州塔亮灯，蓝调时刻拍下收尾合照。",
+    title: "广州塔 · 6 人蓝调大合照",
+    caption: "6 人傍晚吹着江风等对岸广州塔亮灯，蓝调时刻拍下收尾合照。",
     dateLabel: "2026-10-20",
     src: "/demo-photos/gz-canton.webp",
-  },
-  {
-    id: "grp-gz-dimsum",
-    cityId: "guangzhou",
-    cityName: "广州",
-    spotId: "gz-taotaoju",
-    title: "西关老茶楼 · 早茶拼桌合影",
-    caption: "睡醒集合喝早茶，虾饺烧卖肠粉点满一桌，分着吃最舒服。",
-    dateLabel: "2026-10-19",
-    src: "/demo-photos/gz-dimsum.webp",
+    label: "全员合照",
+    featured: true,
   },
 ];
 
