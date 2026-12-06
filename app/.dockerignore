@@ -1,0 +1,13 @@
+node_modules
+.next
+.next-dev
+.data
+.env
+.env.*
+!.env.example
+materials
+scripts
+tsconfig.tsbuildinfo
+.git
+.DS_Store
+Thumbs.db
