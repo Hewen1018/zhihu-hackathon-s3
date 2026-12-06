@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,14 +13,44 @@ import {
   Play,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { useFoxCompanion } from "@/components/FoxCompanionProvider";
 import { AboutSyncTripButton } from "@/components/AboutSyncTripButton";
+import { SyncTripPrologue } from "@/components/SyncTripPrologue";
+
+const PROLOGUE_SESSION_KEY = "synctrip_prologue_seen_v1";
 
 export default function Cover() {
   const router = useRouter();
   const { say } = useFoxCompanion();
   const [startingDemo, setStartingDemo] = useState(false);
+  // 新会话默认直接呈现深湖青序章（避免首帧闪烁浅色封面）；同会话已看过则自动收起
+  const [prologueOpen, setPrologueOpen] = useState(true);
+
+  useEffect(() => {
+    try {
+      const forceReplay = new URLSearchParams(window.location.search).get("intro") === "1";
+      if (!forceReplay && window.sessionStorage.getItem(PROLOGUE_SESSION_KEY) === "1") {
+        setPrologueOpen(false);
+      }
+    } catch {
+      // sessionStorage 不可用时保持正常展示
+    }
+  }, []);
+
+  function dismissPrologue() {
+    try {
+      window.sessionStorage.setItem(PROLOGUE_SESSION_KEY, "1");
+    } catch {
+      // ignore
+    }
+    setPrologueOpen(false);
+  }
+
+  function replayPrologue() {
+    setPrologueOpen(true);
+  }
 
   async function handleQuickDemo() {
     if (startingDemo) return;
@@ -38,6 +68,11 @@ export default function Cover() {
       });
       const data = (await res.json()) as { trip?: { id: string } };
       if (res.ok && data.trip?.id) {
+        try {
+          window.sessionStorage.setItem(PROLOGUE_SESSION_KEY, "1");
+        } catch {
+          // ignore
+        }
         router.push(`/trip/${data.trip.id}?tab=plans`);
         return;
       }
@@ -49,7 +84,14 @@ export default function Cover() {
   }
 
   return (
-    <main className="bg-watercolor-paper flex min-h-[calc(100vh-5rem)] items-center justify-center px-4 py-10 sm:py-14">
+    <>
+      <SyncTripPrologue
+        open={prologueOpen}
+        startingDemo={startingDemo}
+        onComplete={dismissPrologue}
+        onStartDemo={() => void handleQuickDemo()}
+      />
+      <main className="bg-watercolor-paper flex min-h-[calc(100vh-5rem)] items-center justify-center px-4 py-10 sm:py-14">
       <div className="mx-auto w-full max-w-2xl space-y-5">
         {/* 主水彩封面卡 */}
         <section className="relative overflow-hidden rounded-[32px] border border-[#1E4038]/15 bg-gradient-to-br from-[#244D43] via-[#20453C] to-[#17332C] p-7 text-[#FAF8F4] shadow-[0_20px_48px_rgba(23,51,44,0.2)] sm:p-10">
@@ -69,6 +111,14 @@ export default function Cover() {
                   SYNCTRIP · 双层陪伴
                 </p>
                 <AboutSyncTripButton variant="dark" label="了解产品" />
+                <button
+                  type="button"
+                  onClick={replayPrologue}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/20 bg-white/6 px-2.5 py-1 text-[11px] font-medium text-[#DFECE6] backdrop-blur-xs transition hover:bg-white/16"
+                >
+                  <Sparkles className="h-3 w-3 text-[#EFE5C4]" />
+                  重看序章
+                </button>
               </div>
               <div className="space-y-2">
                 <h1 className="font-editorial text-4xl font-bold tracking-tight sm:text-5xl">
@@ -178,6 +228,7 @@ export default function Cover() {
           </Link>
         </div>
       </div>
-    </main>
+      </main>
+    </>
   );
 }

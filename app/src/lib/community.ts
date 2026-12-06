@@ -161,6 +161,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "陈南（示例）",
     createdAt: "2026-12-05T14:50:00+08:00",
     baseLikes: 24,
+    zhihuUrl: buildZhihuSearchUrl("杭州 水上巴士 1号线 拱宸桥 避坑"),
     comments: [],
   },
   {
@@ -176,6 +177,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "周禾（示例）",
     createdAt: "2026-12-05T14:05:00+08:00",
     baseLikes: 15,
+    zhihuUrl: buildZhihuSearchUrl("杭州 小河直街 下雨 喝茶 攻略"),
     comments: [],
   },
   {
@@ -191,6 +193,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "陆鸣（示例）",
     createdAt: "2026-12-05T13:10:00+08:00",
     baseLikes: 21,
+    zhihuUrl: buildZhihuSearchUrl("广州 海心沙 广州塔 夜景 拍照 攻略"),
     comments: [
       {
         id: "seed-c2",
@@ -213,6 +216,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "宋北（示例）",
     createdAt: "2026-12-05T11:20:00+08:00",
     baseLikes: 27,
+    zhihuUrl: buildZhihuSearchUrl("哈尔滨 中央大街 索菲亚教堂 冬天 避坑"),
     comments: [],
   },
   {
@@ -228,6 +232,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "唐语（示例）",
     createdAt: "2026-12-05T10:15:00+08:00",
     baseLikes: 22,
+    zhihuUrl: buildZhihuSearchUrl("成都 人民公园 喝茶 攻略"),
     comments: [
       {
         id: "seed-c3",
@@ -250,6 +255,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "许夏（示例）",
     createdAt: "2026-12-04T19:00:00+08:00",
     baseLikes: 16,
+    zhihuUrl: buildZhihuSearchUrl("广州 西关 早茶 推荐 排队"),
     comments: [],
   },
   {
@@ -265,6 +271,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "沈舟（示例）",
     createdAt: "2026-12-04T12:15:00+08:00",
     baseLikes: 19,
+    zhihuUrl: buildZhihuSearchUrl("杭州 湖滨 餐厅 老字号 排队 避坑"),
     comments: [],
   },
   {
@@ -280,6 +287,7 @@ export const SEED_COMMUNITY_POSTS: Array<{
     authorName: "顾青（示例）",
     createdAt: "2026-12-03T19:40:00+08:00",
     baseLikes: 14,
+    zhihuUrl: buildZhihuSearchUrl("南京 老门东 夜景 美食 攻略"),
     comments: [],
   },
 ];

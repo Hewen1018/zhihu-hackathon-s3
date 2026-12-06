@@ -77,3 +77,54 @@ textarea:focus-visible {
   scrollbar-width: thin;
   scrollbar-color: rgba(36, 77, 67, 0.18) transparent;
 }
+
+/* 首页进入前序章 · 深湖青微光动效 */
+@keyframes prologue-twinkle {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes prologue-orb-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes prologue-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes prologue-fox-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prologue-anim {
+    animation: none !important;
+  }
+}

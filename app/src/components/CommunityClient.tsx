@@ -1196,23 +1196,29 @@ export function CommunityClient({
                     </div>
                   )}
 
-                  {/* 关联知乎链接 */}
-                  {post.zhihuUrl && (
-                    <div className="mt-3">
-                      <a
-                        href={post.zhihuUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE6F3] bg-[#F4F8FD] px-3 py-1.5 text-[11px] font-medium text-[#1856A3] transition hover:bg-[#E9F1FB]"
-                      >
-                        <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-[#056DE8] text-[9px] font-bold text-white">
-                          知
-                        </span>
-                        查看关联的知乎讨论
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                  )}
+                  {/* 关联知乎讨论（有原帖链接直达原帖，否则自动拼该地点的真实知乎搜索讨论） */}
+                  <div className="mt-3">
+                    <a
+                      href={
+                        post.zhihuUrl ||
+                        buildZhihuSearchUrl(
+                          `${post.city} ${(post.placeName || post.tags[0] || "结伴旅游")
+                            .replace(/[（()）·—/]/g, " ")
+                            .replace(/\s+/g, " ")
+                            .trim()} ${post.type === "tip" ? "避坑" : "攻略"}`.trim()
+                        )
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE6F3] bg-[#F4F8FD] px-3 py-1.5 text-[11px] font-medium text-[#1856A3] transition hover:bg-[#E9F1FB]"
+                    >
+                      <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-[#056DE8] text-[9px] font-bold text-white">
+                        知
+                      </span>
+                      查看关联的知乎讨论
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
 
                   {/* 操作栏 */}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#E6E0D3] pt-3 text-xs text-[#5E6A65]">
