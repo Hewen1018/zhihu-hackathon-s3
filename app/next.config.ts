@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["msedge-tts"],
+  serverExternalPackages: ["msedge-tts", "@fly-ai/flyai-cli"],
   images: {
     unoptimized: true,
   },

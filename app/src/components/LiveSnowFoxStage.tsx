@@ -198,6 +198,7 @@ export function LiveSnowFoxStage() {
   const [mobileToastText, setMobileToastText] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const prevActionSeqRef = useRef<number>(actionSeq);
+  const greetedPathsRef = useRef<Set<string>>(new Set());
 
   const contextChips = useMemo(() => getContextChips(pathname), [pathname]);
 
@@ -206,6 +207,30 @@ export function LiveSnowFoxStage() {
     setCopiedPhrase(false);
     setShowQuickBar(false);
   }, [pathname]);
+
+  // 首次进入核心页且知伴处于收起态时，轻弹 4.2 秒友好问候（不遮挡表单且自动消失），让评委前 3 秒立刻感知活体桌宠陪伴
+  useEffect(() => {
+    if (!mounted || !minimized || pathname === "/") return;
+    const key = pathname.startsWith("/trip/") ? "/trip" : pathname;
+    if (greetedPathsRef.current.has(key)) return;
+    greetedPathsRef.current.add(key);
+    const greet =
+      key === "/start"
+        ? "点我展开互动，建队与分房有疑问随时问我。"
+        : key === "/map"
+          ? "点我随时陪你看路线，到站点亮我会给你打气。"
+          : key === "/trip"
+            ? "点我展开互动，私密底线我会捂眼替你保密。"
+            : "点我展开知伴，随时陪你逛。";
+    const t0 = window.setTimeout(() => {
+      setMobileToastText(greet);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => {
+        setMobileToastText(null);
+      }, 4200);
+    }, 650);
+    return () => window.clearTimeout(t0);
+  }, [mounted, minimized, pathname]);
 
   // 当页面触发了新的对话气泡时，自动清掉上一次快捷芯片残留的“复制话术”框，并在手机端收起态轻提示 3.5 秒
   useEffect(() => {
@@ -594,17 +619,31 @@ export function LiveSnowFoxStage() {
           }}
           title="展开知伴小雪狐"
           aria-label="展开知伴小雪狐"
-          className="pointer-events-auto relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D8CEBC] bg-[#FFFDF8]/95 p-1 shadow-[0_8px_22px_rgba(26,57,50,0.16)] backdrop-blur-md transition hover:scale-105 hover:border-[#244D43]/50"
+          className="pointer-events-auto relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#2E7D6F] bg-gradient-to-br from-[#FFFDF8] to-[#ECF6F1] p-0.5 shadow-[0_10px_26px_rgba(36,77,67,0.28)] ring-4 ring-[#2E7D6F]/20 backdrop-blur-md transition hover:scale-105 hover:ring-[#E07A5F]/35"
         >
+          {/* 柔和呼吸光圈：不增大占屏体积，但第一眼醒目可辨 */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-1 rounded-full border-2 border-[#2E7D6F]/45 motion-safe:animate-ping"
+            style={{ animationDuration: "2.8s" }}
+          />
           <img
             src="/mascot/v7-poses/01_welcome.png"
             alt="知伴小雪狐"
-            className="h-full w-full rounded-full object-cover object-top"
+            className="relative z-10 h-full w-full rounded-full object-cover object-top"
           />
           <span
             aria-hidden="true"
-            className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full bg-[#2E7D6F] ring-2 ring-[#FFFDF8]"
-          />
+            className="absolute -top-0.5 -right-0.5 z-20 flex h-3 w-3 items-center justify-center rounded-full bg-[#E07A5F] ring-2 ring-[#FFFDF8]"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          </span>
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#244D43] px-1.5 py-[1px] text-[9px] leading-tight font-bold tracking-wide text-[#FFFDF8] shadow-xs ring-1 ring-[#FFFDF8]"
+          >
+            知伴
+          </span>
         </button>
       </div>
     );
