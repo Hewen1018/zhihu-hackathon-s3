@@ -6,6 +6,8 @@ import {
   ArrowRight,
   BedDouble,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Compass,
   FlaskConical,
   Trash2,
@@ -50,6 +52,10 @@ export function TripsListClient({
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [multiOpen, setMultiOpen] = useState<boolean>(true);
+  const [showAllMulti, setShowAllMulti] = useState<boolean>(false);
+  const [demosOpen, setDemosOpen] = useState<boolean>(false);
+  const [showAllDemos, setShowAllDemos] = useState<boolean>(false);
 
   async function handleDelete(item: TripCardSummary) {
     setDeletingId(item.id);
@@ -224,7 +230,7 @@ export function TripsListClient({
         </p>
       )}
 
-      {/* 多人小队区块 */}
+      {/* 多人小队区块（支持折叠与分批展开） */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="flex items-center gap-2 text-sm font-bold text-[#1E3B33]">
@@ -234,6 +240,20 @@ export function TripsListClient({
               {multiplayer.length}
             </span>
           </h2>
+          {multiplayer.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMultiOpen((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D8E1DB] bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#46564F] transition hover:bg-[#EFF5F2]"
+            >
+              {multiOpen ? "收起" : "展开"}
+              {multiOpen ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
+          )}
         </div>
 
         {multiplayer.length === 0 ? (
@@ -257,15 +277,40 @@ export function TripsListClient({
               去发起一趟旅行
             </Link>
           </div>
-        ) : (
-          <div className="space-y-3">{multiplayer.map(renderCard)}</div>
-        )}
+        ) : multiOpen ? (
+          <div className="space-y-3">
+            {(showAllMulti ? multiplayer : multiplayer.slice(0, 2)).map(
+              renderCard
+            )}
+            {multiplayer.length > 2 && (
+              <div className="flex justify-center pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowAllMulti((v) => !v)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D4DDD7] bg-[#FFFDF8] px-4 py-1.5 text-xs font-medium text-[#1E4F42] transition hover:bg-[#EEF5F2]"
+                >
+                  {showAllMulti ? (
+                    <>
+                      收起部分小队
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      展开其余 {multiplayer.length - 2} 个小队
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
       </section>
 
-      {/* 本地独立试玩房区块 */}
+      {/* 本地独立试玩房区块（默认折叠成单行，点击展开） */}
       {demos.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex items-center justify-between rounded-[20px] border border-[#E6DFD2] bg-[#FFFDF8]/90 px-4 py-3 shadow-2xs">
             <h2 className="flex items-center gap-2 text-sm font-bold text-[#4B4236]">
               <FlaskConical className="h-4 w-4 text-[#C26A4A]" />
               独立试玩记录
@@ -273,13 +318,45 @@ export function TripsListClient({
                 {demoTotal}
               </span>
             </h2>
-            {demoTotal > demos.length && (
-              <span className="text-[11px] text-[#848E89]">
-                显示最近 {demos.length} 个
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setDemosOpen((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DFD7C8] bg-white px-3 py-1 text-[11px] font-medium text-[#5A5247] transition hover:bg-[#F7F3EA]"
+            >
+              {demosOpen ? "收起" : "展开查看"}
+              {demosOpen ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
           </div>
-          <div className="space-y-3">{demos.map(renderCard)}</div>
+          {demosOpen && (
+            <div className="space-y-3">
+              {(showAllDemos ? demos : demos.slice(0, 3)).map(renderCard)}
+              {demos.length > 3 && (
+                <div className="flex justify-center pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDemos((v) => !v)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DFD7C8] bg-[#FFFDF8] px-4 py-1.5 text-xs font-medium text-[#5A5247] transition hover:bg-[#F7F3EA]"
+                  >
+                    {showAllDemos ? (
+                      <>
+                        收起更多试玩记录
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        展开其余 {demos.length - 3} 条最近记录
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>

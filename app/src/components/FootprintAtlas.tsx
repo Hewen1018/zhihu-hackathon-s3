@@ -2111,58 +2111,6 @@ export function FootprintAtlas({
                   </div>
                 )}
               </div>
-
-              {/* 精简版合照与手账入口横条（足迹分析图表已独立到顶部「足迹分析」栏） */}
-              {showDemo && (
-                <section className="rounded-[24px] border border-[#E4DDD0] bg-gradient-to-r from-[#FBF8F1] via-[#FFFDF9] to-[#F1F7F4] p-4 shadow-[0_4px_16px_rgba(30,64,56,0.04)] sm:px-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Images className="h-4 w-4 text-[#2E7D6F]" />
-                      <h2 className="font-editorial text-sm font-bold text-[#1B332B]">
-                        同行合照与每日感想
-                      </h2>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSection("stats")}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D4DFD8] bg-white px-3 py-1.5 text-[11px] font-medium text-[#245F50] transition hover:bg-[#EFF6F2]"
-                      >
-                        <PieChart className="h-3 w-3" />
-                        看足迹分析
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSection("journal")}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#244D43] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#1B3C34]"
-                      >
-                        <BookOpen className="h-3 w-3" />
-                        打开手账 →
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mt-3 grid grid-cols-4 gap-2">
-                    {featuredGroupPhotos.map((photo) => (
-                      <button
-                        key={photo.id}
-                        type="button"
-                        onClick={() => setLightboxPhoto(photo)}
-                        title={`${photo.cityName} · ${photo.title}`}
-                        className="group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-xl border border-[#E6DFD2] bg-[#F0EBE1]"
-                      >
-                        <img
-                          src={photo.src}
-                          alt={photo.title}
-                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                        />
-                        <span className="absolute bottom-1 left-1 rounded-full bg-[#1E4038]/80 px-1.5 py-0.2 text-[9px] font-medium text-white backdrop-blur-xs">
-                          {photo.cityName}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
             </motion.section>
           ) : view === "real" ? (
             /* 独立单城真实足迹详情页（点击真实城市卡片或地图省份才进入，不再铺满全国地图页） */

@@ -826,19 +826,11 @@ export function InteractivePlanMap({
         </div>
 
         {/* 进度条 */}
-        <div className="space-y-1">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E6E3D7]">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#2E7D6F] to-[#E07A5F] transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          {currentDayObj && (
-            <p className="text-[11px] text-[#5B6860]">
-              当日主题：{currentDayObj.theme}
-              {currentDayObj.meetPlace ? ` · 碰头参考：${currentDayObj.meetPlace}` : ""}
-            </p>
-          )}
+        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E6E3D7]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#2E7D6F] to-[#E07A5F] transition-all duration-300"
+            style={{ width: `${pct}%` }}
+          />
         </div>
       </div>
 
@@ -1827,6 +1819,7 @@ export function InteractivePlanMap({
                           !currentStation.stop.zhihuTip ||
                           tip.trim() !== currentStation.stop.zhihuTip.trim()
                       )
+                      .slice(0, 2)
                       .map((tip, i) => (
                         <li key={`hl-${i}`}>• {tip}</li>
                       ))}
