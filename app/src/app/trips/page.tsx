@@ -134,17 +134,14 @@ export default async function TripsPage() {
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-12 left-1/4 h-36 w-36 rounded-full bg-[#FADBC6]/35 blur-3xl"
           />
-          <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
+          <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1">
               <p className="text-[11px] font-semibold tracking-[0.18em] text-[#3B6D5F] uppercase">
                 SYNCTRIP · 我的小队
               </p>
               <h1 className="font-editorial text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[30px]">
                 我的同行行程
               </h1>
-              <p className="max-w-md text-xs leading-relaxed text-[#526059]">
-                这里收着当前浏览器加入的结伴行程与本地试玩记录，随时点进去继续商量，多余的旧记录也可以直接清理。
-              </p>
             </div>
             <Link
               href="/start"

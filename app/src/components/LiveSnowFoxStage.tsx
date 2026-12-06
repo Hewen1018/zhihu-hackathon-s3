@@ -262,7 +262,7 @@ export function LiveSnowFoxStage() {
   const exitTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
 
-  // 初始化视口 + 窄屏默认收起防遮挡（已移除无效的 zhihan.riv 404 探测）
+  // 初始化视口：手机端同样直接展现完整活体小雪狐舞台（仅当用户手动点「收起」时才记忆收起）
   useEffect(() => {
     setMounted(true);
     const vw = window.innerWidth;
@@ -270,15 +270,16 @@ export function LiveSnowFoxStage() {
     setViewport({ w: vw, h: vh });
     try {
       const saved = window.sessionStorage.getItem(FOX_MINIMIZED_STORAGE_KEY);
-      if (saved === "1" || (saved === null && vw < 640)) {
+      if (saved === "1") {
         setMinimized(true);
       }
     } catch {
-      if (vw < 640) setMinimized(true);
+      // ignore storage errors
     }
+    const isNarrow = vw < 640;
     const init = {
-      x: Math.max(88, vw - 102),
-      y: Math.max(180, vh - 196),
+      x: isNarrow ? Math.max(66, vw - 62) : Math.max(88, vw - 102),
+      y: isNarrow ? Math.max(150, vh - 144) : Math.max(180, vh - 196),
     };
     posRef.current = init;
     setPos(init);
@@ -287,19 +288,12 @@ export function LiveSnowFoxStage() {
       const nvw = window.innerWidth;
       const nvh = window.innerHeight;
       setViewport({ w: nvw, h: nvh });
-      if (nvw < 640) {
-        try {
-          if (window.sessionStorage.getItem(FOX_MINIMIZED_STORAGE_KEY) !== "0") {
-            setMinimized(true);
-          }
-        } catch {
-          setMinimized(true);
-        }
-      }
-      // 视口切换后自动靠右停稳，避免从窄屏切回宽屏时小狐狸滞留在页面中间
+      const narrow = nvw < 640;
       const anchoredRight = {
-        x: Math.max(92, nvw - 102),
-        y: Math.min(nvh - 184, Math.max(180, posRef.current.y)),
+        x: narrow ? Math.max(66, nvw - 62) : Math.max(92, nvw - 102),
+        y: narrow
+          ? Math.min(nvh - 144, Math.max(150, posRef.current.y))
+          : Math.min(nvh - 184, Math.max(180, posRef.current.y)),
       };
       posRef.current = anchoredRight;
       setPos(anchoredRight);
@@ -312,10 +306,10 @@ export function LiveSnowFoxStage() {
     };
   }, []);
 
-  // 地图页宽屏小于 1400px 时默认收起以免盖住右侧站点详情与导航按钮；用户随时可点角落图标展开
+  // 地图页窄桌面双栏（640px~1399px）默认收起以免盖住右侧站点列表；手机单栏与宽屏默认保持活体小雪狐在线
   useEffect(() => {
     if (!mounted) return;
-    if (pathname.startsWith("/map") && viewport.w < 1400) {
+    if (pathname.startsWith("/map") && viewport.w >= 640 && viewport.w < 1400) {
       setMinimized(true);
     }
   }, [mounted, pathname, viewport.w]);
@@ -472,9 +466,14 @@ export function LiveSnowFoxStage() {
   useEffect(() => {
     if (!targetPoint || targetPoint.seq === lastSeqRef.current) return;
     lastSeqRef.current = targetPoint.seq;
+    const isNarrow = window.innerWidth < 640;
     targetRef.current = {
-      x: targetPoint.x,
-      y: Math.min(window.innerHeight - 188, Math.max(140, targetPoint.y)),
+      x: isNarrow
+        ? Math.min(window.innerWidth - 62, Math.max(66, targetPoint.x))
+        : targetPoint.x,
+      y: isNarrow
+        ? Math.min(window.innerHeight - 144, Math.max(136, targetPoint.y))
+        : Math.min(window.innerHeight - 188, Math.max(140, targetPoint.y)),
     };
 
     let rafId = 0;
@@ -651,168 +650,41 @@ export function LiveSnowFoxStage() {
 
   const vw = viewport.w;
   const vh = viewport.h;
+  const isMobile = vw < 640;
 
-  // 手机窄屏（< 640px）展开时：底部导航正上方固定紧凑陪伴条，完整保留互动与话术复制能力
-  if (vw < 640) {
-    return (
-      <div
-        className="pointer-events-none fixed inset-x-3 bottom-[84px] z-[1050]"
-        aria-live="polite"
-      >
-        <div className="pointer-events-auto rounded-2xl border border-[#D7C6AA] bg-[#FFFDF9]/98 p-3 shadow-[0_12px_30px_rgba(36,77,67,0.2)] backdrop-blur-md">
-          <div className="flex items-start gap-2.5">
-            <button
-              type="button"
-              onClick={handlePatFox}
-              aria-label="摸摸知伴小雪狐"
-              className="h-11 w-11 shrink-0 cursor-pointer rounded-full border border-[#E5DCC9] bg-[#FAF4E8] p-0.5 transition active:scale-95"
-            >
-              <img
-                src={
-                  mood === "privacy"
-                    ? "/mascot/v7-poses/02_privacy.png"
-                    : mood === "guard"
-                      ? "/mascot/v7-poses/guard/head.png?v4"
-                      : "/mascot/v7-poses/01_welcome.png"
-                }
-                alt="知伴小雪狐"
-                className="h-full w-full rounded-full object-cover object-top"
-              />
-            </button>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs font-bold text-[#3A2E25]">
-                  知伴
-                  {mood === "privacy"
-                    ? " · 捂眼保密中"
-                    : mood === "guard"
-                      ? " · 锁门守卫中"
-                      : ""}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowQuickBar((v) => !v)}
-                    className={`inline-flex cursor-pointer items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                      showQuickBar
-                        ? "border-[#2E7D6F] bg-[#E8F5F0] text-[#1F594A]"
-                        : "border-[#E2D6C0] bg-[#FAF4E8] text-[#6D5C4B]"
-                    }`}
-                  >
-                    <Sparkles className="h-2.5 w-2.5" />
-                    互动
-                  </button>
-                  {canReplay && (
-                    <button
-                      type="button"
-                      onClick={replayVoice}
-                      title="朗读当前台词"
-                      className="rounded-full p-1 text-[#6D5C4B] hover:bg-[#EFE6D6] cursor-pointer"
-                    >
-                      <Play className="h-3 w-3" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={toggleVoice}
-                    title={voiceEnabled ? "静音" : "开启语音"}
-                    className="rounded-full p-1 text-[#6D5C4B] hover:bg-[#EFE6D6] cursor-pointer"
-                  >
-                    {voiceEnabled ? (
-                      <Volume2 className="h-3 w-3 text-[#2E7D6F]" />
-                    ) : (
-                      <VolumeX className="h-3 w-3 text-[#B5472E]" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFoxMinimized(true)}
-                    aria-label="收起知伴"
-                    className="inline-flex items-center gap-0.5 rounded-full border border-[#E2D6C0] bg-[#FAF4E8] px-2 py-0.5 text-[10px] font-medium text-[#6D5C4B] cursor-pointer"
-                  >
-                    <Minus className="h-2.5 w-2.5" />
-                    收起
-                  </button>
-                </div>
-              </div>
-              <p className="text-xs leading-relaxed text-[#3A2E25]">{text}</p>
+  // 手机端保留全部桌面端同款动作（趴边/拉绳/蹲按钮/全身活体走位与捂眼），仅等比缩小体量并避开底部导航条
+  const foxBoxSize = isMobile ? 116 : FOX_BOX_SIZE;
+  const buttonFoxSize = isMobile ? 68 : BUTTON_FOX_SIZE;
+  const topPerchSize = isMobile ? 108 : 166;
+  const ropeDropSize = isMobile ? 116 : 182;
 
-              {showQuickBar && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={handlePatFox}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E6D6BE] bg-[#FFF8EC] px-2.5 py-1 text-[10.5px] font-medium text-[#6C4B24]"
-                  >
-                    <Heart className="h-2.5 w-2.5 text-[#D96B4D]" />
-                    摸摸头
-                  </button>
-                  {contextChips.map((chip) => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      onClick={() => handlePickChip(chip)}
-                      className="cursor-pointer rounded-full border border-[#D4E3DC] bg-[#F1F8F5] px-2.5 py-1 text-[10.5px] font-medium text-[#215548]"
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {copyablePhrase && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DAC4] bg-[#FAF5EA] px-2.5 py-1.5 text-[11px] text-[#5C4B3B]">
-                  <span className="truncate">{copyablePhrase}</span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPhrase()}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#244D43] px-2.5 py-0.5 text-[10px] font-semibold text-white"
-                  >
-                    {copiedPhrase ? (
-                      <>
-                        <Check className="h-2.5 w-2.5" />
-                        已复制
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-2.5 w-2.5" />
-                        复制话术
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  const topPerchSize = vw < 540 ? 118 : 166;
-  let bubbleWidth = Math.min(vw >= 640 ? 286 : 268, Math.max(216, vw - 28));
+  let bubbleWidth = isMobile
+    ? Math.min(234, Math.max(188, vw - foxBoxSize - 26))
+    : Math.min(286, Math.max(216, vw - 28));
   const isExiting = phase === "exiting";
 
-  // 确定当前有效渲染模式（窄屏防裁切自动降级）
+  // 确定当前有效渲染模式（手机端左侧放不下 side_peek 时优先切到同卡片顶边 top_perch 趴边/捂眼，否则落回右下角活体浮窗）
   let effectiveMode = shownMode;
   const rectVisible =
-    liveRect !== null && liveRect.bottom > 70 && liveRect.top < vh - 40;
+    liveRect !== null && liveRect.bottom > 70 && liveRect.top < vh - (isMobile ? 96 : 40);
 
   if (effectiveMode === "side_peek") {
-    if (!rectVisible || liveRect!.left < 118) {
-      // 窄屏/手机端左侧放不下探头时，柔和退回右下角浮窗，绝不压住表单上方的进度条卡片
+    if (!rectVisible) {
       effectiveMode = "floating";
+    } else if (liveRect!.left < 118) {
+      effectiveMode = liveRect!.top >= (isMobile ? 64 : 72) ? "top_perch" : "floating";
     }
   } else if (effectiveMode === "top_perch") {
-    if (!rectVisible || liveRect!.top < 72) {
+    if (!rectVisible || liveRect!.top < (isMobile ? 64 : 72)) {
       effectiveMode = "floating";
     }
   } else if (effectiveMode === "button_sit") {
-    if (!rectVisible || liveRect!.top < 84 || liveRect!.top > vh - 30) {
+    if (!rectVisible || liveRect!.top < 78 || liveRect!.top > vh - (isMobile ? 96 : 30)) {
       effectiveMode = "floating";
     }
   }
 
-  // 各形态精确坐标（侧边探头默认贴近表单中段“趣味玩法偏好题”一侧，同时保证上方气泡永不撞顶挤到耳尖）
+  // 各形态精确坐标
   const sidePeekCenterY = liveRect
     ? Math.min(
         vh - 115,
@@ -821,46 +693,68 @@ export function LiveSnowFoxStage() {
     : 280;
 
   const topPerchCenterX = liveRect
-    ? vw < 540
-      ? Math.min(vw - topPerchSize * 0.5 - 4, liveRect.right - topPerchSize * 0.54)
+    ? isMobile
+      ? Math.min(vw - topPerchSize * 0.5 - 4, liveRect.right - topPerchSize * 0.52)
       : liveRect.width > 380
         ? liveRect.right - 122
         : liveRect.left + liveRect.width * 0.5
     : vw / 2;
 
-  const ropeAnchorX = liveRect
-    ? Math.min(vw - 92, liveRect.right + 108)
-    : Math.max(140, vw - 140);
-  const ropeTargetY = liveRect
-    ? Math.min(vh - 160, Math.max(178, liveRect.top + 108))
-    : 210;
+  const ropeAnchorX = isMobile
+    ? vw - 44
+    : liveRect
+      ? Math.min(vw - 92, liveRect.right + 108)
+      : Math.max(140, vw - 140);
+  const ropeTargetY = isMobile
+    ? Math.min(vh - 220, Math.max(142, liveRect ? liveRect.top + 82 : 162))
+    : liveRect
+      ? Math.min(vh - 160, Math.max(178, liveRect.top + 108))
+      : 210;
 
   const btnFoxLeft = liveRect
     ? Math.min(
-        vw - BUTTON_FOX_SIZE - 8,
-        Math.max(8, liveRect.right - BUTTON_FOX_SIZE - 6)
+        vw - buttonFoxSize - 8,
+        Math.max(8, liveRect.right - buttonFoxSize - 6)
       )
-    : vw - 120;
-  const btnFoxTop = liveRect ? liveRect.top - BUTTON_FOX_SIZE + 12 : vh - 140;
+    : vw - 100;
+  const btnFoxTop = liveRect ? liveRect.top - buttonFoxSize + 10 : vh - 150;
 
   // === 计算紧跟小狐狸脑袋的同步气泡位置 + 漫画尖角箭头方向 ===
+  const floatingX = isMobile ? Math.min(vw - 60, Math.max(66, pos.x)) : pos.x;
+  const floatingY = isMobile
+    ? Math.min(vh - 144, Math.max(136, pos.y))
+    : pos.y;
+
   let bubbleLeft = Math.max(
     12,
-    Math.min(vw - bubbleWidth - 12, pos.x - bubbleWidth / 2)
+    Math.min(vw - bubbleWidth - 12, floatingX - bubbleWidth / 2)
   );
-  const showBelowDefault = pos.y < 252;
+  const showBelowDefault = floatingY < 252;
   let bubbleTop = showBelowDefault
-    ? Math.min(vh - 132, pos.y + FOX_BOX_SIZE / 2 + 16)
-    : Math.max(12, pos.y - FOX_BOX_SIZE / 2 - 140);
+    ? Math.min(vh - (isMobile ? 200 : 132), floatingY + foxBoxSize / 2 + 16)
+    : Math.max(12, floatingY - foxBoxSize / 2 - 140);
   let pointerSide: PointerSide = showBelowDefault ? "top" : "bottom";
 
-  let foxHeadX = pos.x;
-  let foxHeadY = pos.y - 30;
+  let foxHeadX = floatingX;
+  let foxHeadY = floatingY - (isMobile ? 18 : 30);
 
-  if (effectiveMode === "side_peek" && liveRect) {
+  if (effectiveMode === "floating" && isMobile) {
+    // 手机端 floating 态：气泡紧贴活体小雪狐左侧、稳居底部导航正上方，顶部 75% 屏幕完全清爽无遮挡！
+    const foxLeftEdge = floatingX - foxBoxSize / 2;
+    if (foxLeftEdge - 14 >= 190) {
+      bubbleWidth = Math.min(238, Math.max(184, Math.floor(foxLeftEdge - 22)));
+      bubbleLeft = Math.max(10, Math.floor(foxLeftEdge - bubbleWidth - 8));
+      bubbleTop = Math.max(14, Math.min(vh - 198, Math.round(floatingY - 52)));
+      pointerSide = "right";
+    } else {
+      bubbleWidth = Math.min(242, vw - 24);
+      bubbleLeft = Math.max(12, Math.min(vw - bubbleWidth - 12, floatingX - bubbleWidth / 2));
+      bubbleTop = Math.max(12, floatingY - foxBoxSize / 2 - 118);
+      pointerSide = "bottom";
+    }
+  } else if (effectiveMode === "side_peek" && liveRect) {
     foxHeadX = liveRect.left - 50;
     foxHeadY = sidePeekCenterY - 26;
-    // 紧挨左侧探头小狐狸正上方并留出清爽呼吸间距，尖角朝下直指探出的小脑袋，绝不碰耳尖也不盖住右侧卡片！
     const idealLeft = liveRect.left - bubbleWidth - 10;
     bubbleLeft = idealLeft >= 12 ? idealLeft : 12;
     bubbleTop = Math.max(12, sidePeekCenterY - 204);
@@ -869,7 +763,6 @@ export function LiveSnowFoxStage() {
     const foxHalf = topPerchSize * 0.5;
     foxHeadX = topPerchCenterX;
     foxHeadY = liveRect.top - Math.round(topPerchSize * 0.28);
-    // 紧挨顶部趴边小狐狸右侧（宽屏）或左侧，窄屏自动收缩气泡宽度避免被帽檐/耳朵遮住收起按钮
     if (topPerchCenterX + foxHalf + 8 + bubbleWidth + 12 <= vw) {
       bubbleLeft = topPerchCenterX + foxHalf + 8;
       bubbleTop = Math.max(12, liveRect.top - 92);
@@ -881,33 +774,45 @@ export function LiveSnowFoxStage() {
     } else {
       bubbleLeft = 10;
       bubbleWidth = Math.max(
-        186,
-        Math.min(282, Math.floor(topPerchCenterX - foxHalf - 12 - bubbleLeft))
+        182,
+        Math.min(240, Math.floor(topPerchCenterX - foxHalf - 10 - bubbleLeft))
       );
-      bubbleTop = Math.max(10, liveRect.top - 88);
+      bubbleTop = Math.max(10, liveRect.top - 84);
       pointerSide = "right";
     }
   } else if (effectiveMode === "button_sit" && liveRect) {
-    foxHeadX = btnFoxLeft + BUTTON_FOX_SIZE * 0.5;
-    foxHeadY = btnFoxTop + 34;
+    foxHeadX = btnFoxLeft + buttonFoxSize * 0.5;
+    foxHeadY = btnFoxTop + (isMobile ? 24 : 34);
     if (liveRect.right + 22 + bubbleWidth + 12 <= vw) {
       bubbleLeft = liveRect.right + 22;
       bubbleTop = Math.min(vh - 135, Math.max(16, btnFoxTop - 6));
       pointerSide = "left";
-    } else {
-      bubbleLeft = Math.max(12, btnFoxLeft - bubbleWidth - 14);
-      bubbleTop = Math.max(12, btnFoxTop - 10);
+    } else if (btnFoxLeft - 14 >= 188) {
+      bubbleWidth = Math.min(bubbleWidth, Math.floor(btnFoxLeft - 20));
+      bubbleLeft = Math.max(10, btnFoxLeft - bubbleWidth - 10);
+      bubbleTop = Math.max(12, btnFoxTop - 8);
       pointerSide = "right";
+    } else {
+      bubbleLeft = Math.max(10, Math.min(vw - bubbleWidth - 10, foxHeadX - bubbleWidth / 2));
+      bubbleTop = Math.max(12, btnFoxTop - 112);
+      pointerSide = "bottom";
     }
   } else if (effectiveMode === "rope_drop") {
     foxHeadX = ropeAnchorX;
     foxHeadY = ropeTargetY;
-    bubbleLeft = Math.max(
-      12,
-      Math.min(vw - bubbleWidth - 12, ropeAnchorX - bubbleWidth / 2)
-    );
-    bubbleTop = Math.min(vh - 128, ropeTargetY + 104);
-    pointerSide = "top";
+    if (isMobile) {
+      bubbleWidth = Math.min(226, Math.max(184, Math.floor(ropeAnchorX - ropeDropSize * 0.62 - 18)));
+      bubbleLeft = 10;
+      bubbleTop = Math.max(16, ropeTargetY - 36);
+      pointerSide = "right";
+    } else {
+      bubbleLeft = Math.max(
+        12,
+        Math.min(vw - bubbleWidth - 12, ropeAnchorX - bubbleWidth / 2)
+      );
+      bubbleTop = Math.min(vh - 128, ropeTargetY + 104);
+      pointerSide = "top";
+    }
   }
 
   const pointerOffsetX = Math.max(
@@ -956,7 +861,7 @@ export function LiveSnowFoxStage() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-[1040] overflow-hidden"
       aria-live="polite"
     >
       {/* 治愈绘本风漫画气泡框：软萌双层暖羊皮纸质感 + 小爪印徽章 + 动态心境标 + 精准漫画尖角 */}
@@ -974,7 +879,7 @@ export function LiveSnowFoxStage() {
           width: bubbleWidth,
           pointerEvents: showBubbleNow ? "auto" : "none",
         }}
-        className="absolute z-20 rounded-[22px] border-[1.5px] border-[#D7C6AA] bg-gradient-to-b from-[#FFFDF9] via-[#FDF8EE] to-[#FBF4E7] p-3 shadow-[0_10px_24px_-6px_rgba(74,52,38,0.16),0_2px_6px_rgba(74,52,38,0.06)]"
+        className="absolute z-20 rounded-[20px] border-[1.5px] border-[#D7C6AA] bg-gradient-to-b from-[#FFFDF9] via-[#FDF8EE] to-[#FBF4E7] p-2.5 shadow-[0_10px_24px_-6px_rgba(74,52,38,0.16),0_2px_6px_rgba(74,52,38,0.06)] sm:rounded-[22px] sm:p-3"
       >
         {/* 内层细虚线手账缝边装饰 */}
         <span
@@ -1035,16 +940,21 @@ export function LiveSnowFoxStage() {
             <span className="shrink-0 whitespace-nowrap text-[11.5px] font-bold tracking-tight text-[#3A2E25]">
               知伴
             </span>
-            {bubbleWidth >= 278 &&
-              (mood === "privacy" ||
-                mood === "guard" ||
-                (!canReplay && voiceConfigured)) && (
-                <span
-                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold leading-none ${statusBadge.bg} ${statusBadge.text}`}
-                >
-                  {statusBadge.label}
-                </span>
-              )}
+            {(mood === "privacy" ||
+              mood === "guard" ||
+              (bubbleWidth >= 278 && !canReplay && voiceConfigured)) && (
+              <span
+                className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-semibold leading-none sm:text-[9.5px] ${statusBadge.bg} ${statusBadge.text}`}
+              >
+                {isMobile
+                  ? mood === "privacy"
+                    ? "捂眼保密"
+                    : mood === "guard"
+                      ? "锁门守卫"
+                      : statusBadge.label
+                  : statusBadge.label}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
@@ -1120,7 +1030,7 @@ export function LiveSnowFoxStage() {
           </div>
         </div>
 
-        <p className="relative z-10 text-[12px] leading-[1.6] text-[#3A2E25] line-clamp-4 pr-1">
+        <p className="relative z-10 text-[11.5px] leading-[1.55] text-[#3A2E25] line-clamp-4 pr-1 sm:text-[12px] sm:leading-[1.6]">
           {text}
         </p>
 
@@ -1257,8 +1167,8 @@ export function LiveSnowFoxStage() {
           style={{
             left: btnFoxLeft,
             top: btnFoxTop,
-            width: BUTTON_FOX_SIZE,
-            height: BUTTON_FOX_SIZE,
+            width: buttonFoxSize,
+            height: buttonFoxSize,
           }}
           className="pointer-events-auto absolute z-30 flex items-center justify-center cursor-pointer"
         >
@@ -1268,7 +1178,7 @@ export function LiveSnowFoxStage() {
             eyeOffset={eyeOffset}
             isSpeaking={isSpeaking}
             mouthOpen={mouthOpen}
-            size={BUTTON_FOX_SIZE}
+            size={buttonFoxSize}
           />
         </motion.div>
       )}
@@ -1279,6 +1189,7 @@ export function LiveSnowFoxStage() {
           key={`rope-${shownSeq}`}
           anchorX={ropeAnchorX}
           targetY={ropeTargetY}
+          size={ropeDropSize}
           exiting={isExiting}
           onClick={handlePokeFox}
         />
@@ -1299,10 +1210,10 @@ export function LiveSnowFoxStage() {
               : { duration: 0.36, ease: "easeOut" }
           }
           style={{
-            left: pos.x - FOX_BOX_SIZE / 2,
-            top: pos.y - FOX_BOX_SIZE / 2,
-            width: FOX_BOX_SIZE,
-            height: FOX_BOX_SIZE,
+            left: floatingX - foxBoxSize / 2,
+            top: floatingY - foxBoxSize / 2,
+            width: foxBoxSize,
+            height: foxBoxSize,
           }}
           className="pointer-events-auto absolute z-10 flex items-center justify-center"
         >
@@ -1325,7 +1236,7 @@ export function LiveSnowFoxStage() {
               isSpeaking={isSpeaking}
               mouthOpen={mouthOpen}
               isWalking={isWalking}
-              size={FOX_BOX_SIZE}
+              size={foxBoxSize}
             />
           </div>
           <button
@@ -1333,7 +1244,7 @@ export function LiveSnowFoxStage() {
             onClick={() => setFoxMinimized(true)}
             title="缩小知伴"
             aria-label="缩小知伴"
-            className="absolute top-2 right-2 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[#DED4C2] bg-[#FFFDF8]/92 text-[#6D5C4B] shadow-xs backdrop-blur-xs transition hover:bg-[#EFE6D6] hover:text-[#2F251D]"
+            className="absolute top-1 right-1 z-20 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-[#DED4C2] bg-[#FFFDF8]/92 text-[#6D5C4B] shadow-xs backdrop-blur-xs transition hover:bg-[#EFE6D6] hover:text-[#2F251D] sm:top-2 sm:right-2 sm:h-6 sm:w-6"
           >
             <Minus className="h-3 w-3" />
           </button>

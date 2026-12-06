@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useFoxCompanion } from "@/components/FoxCompanionProvider";
+import { AboutSyncTripButton } from "@/components/AboutSyncTripButton";
 
 export default function Cover() {
   const router = useRouter();
@@ -63,19 +64,22 @@ export default function Cover() {
 
           <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-md space-y-4">
-              <p className="inline-flex items-center gap-2 rounded-full border border-[#E6DCB8]/30 bg-white/8 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] text-[#EFE5C4] uppercase">
-                SYNCTRIP · AI 随行协商搭子
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="inline-flex items-center gap-2 rounded-full border border-[#E6DCB8]/30 bg-white/8 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] text-[#EFE5C4] uppercase">
+                  SYNCTRIP · 双层陪伴
+                </p>
+                <AboutSyncTripButton variant="dark" label="了解产品" />
+              </div>
               <div className="space-y-2">
                 <h1 className="font-editorial text-4xl font-bold tracking-tight sm:text-5xl">
                   知伴
                 </h1>
                 <p className="text-lg font-medium text-[#EEF4F1] sm:text-xl">
-                  和朋友一起商量下一趟不扫兴的旅行
+                  朋友结伴「防绝交」，懂分寸的 AI 陪伴助手
                 </p>
               </div>
               <p className="text-xs leading-relaxed text-[#D8E5DF] sm:text-sm">
-                面向 2–5 人短途出游。出发前各自私下表达预算、步数与忌口，小雪狐把差异排进共同路线；路上遇雨或走累时，公开商量平滑改期。
+                接住说不出口的小顾虑，让这趟同行尽兴不散场。
               </p>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-2">
@@ -156,61 +160,7 @@ export default function Cover() {
           ))}
         </section>
 
-        {/* 为什么长在知乎：与常见出行工具的互补分工 */}
-        <section
-          aria-label="为什么长在知乎"
-          className="rounded-[24px] border border-[#DCE3E8] bg-gradient-to-br from-[#F4F8FC]/95 via-[#FFFDF9] to-[#EFF6F2]/95 p-4 shadow-[0_4px_18px_rgba(30,64,56,0.04)] sm:px-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#056DE8] text-[10.5px] font-bold text-white">
-                知
-              </span>
-              <h2 className="font-editorial text-xs font-bold text-[#1D352D] sm:text-[13px]">
-                为什么长在知乎，而不是又一个普通攻略工具？
-              </h2>
-            </div>
-            <span className="text-[10.5px] text-[#64716B]">
-              从知乎讨论来 → 回知乎复盘去
-            </span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#EAE4D8] bg-white/80 px-3 py-2">
-              <p className="text-[10.5px] font-semibold text-[#5E6863]">
-                内容种草平台
-              </p>
-              <p className="mt-0.5 text-[10px] leading-relaxed text-[#7A847F]">
-                单人找机位与打卡，越刷越容易塞成特种兵
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#EAE4D8] bg-white/80 px-3 py-2">
-              <p className="text-[10.5px] font-semibold text-[#5E6863]">
-                高德地图 · 已接入
-              </p>
-              <p className="mt-0.5 text-[10px] leading-relaxed text-[#7A847F]">
-                负责“怎么走最快”的路线、公交与打车效率
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#EAE4D8] bg-white/80 px-3 py-2">
-              <p className="text-[10.5px] font-semibold text-[#5E6863]">
-                飞猪酒店 · 已接入
-              </p>
-              <p className="mt-0.5 text-[10px] leading-relaxed text-[#7A847F]">
-                负责“住哪里划算”的房型分房与预订履约
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#BBD6CB] bg-gradient-to-br from-[#E7F4EE] to-[#EEF5FD] px-3 py-2">
-              <p className="text-[10.5px] font-bold text-[#1B4B3E]">
-                知伴 × 知乎
-              </p>
-              <p className="mt-0.5 text-[10px] leading-relaxed text-[#36564B]">
-                用知乎理性避坑讨论做第三方依据，解决“怎么不吵架”
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 快捷入口行 */}
+        {/* 快捷入口行（产品背景与知乎互补说明已统一收进顶部「了解产品」弹窗，首页保持轻盈） */}
         <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[#3A5148]">
           <Link
             href="/community"

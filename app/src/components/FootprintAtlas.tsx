@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
-  Award,
   BarChart3,
   BookOpen,
   Camera,
@@ -96,7 +95,7 @@ interface FootprintAtlasProps {
 }
 
 type SpotFilter = "all" | "sight" | "restaurant" | "lit" | "unlit";
-type AtlasView = "china" | DemoCityId;
+type AtlasView = "china" | DemoCityId | "real";
 type Projector = (lon: number, lat: number) => { x: number; y: number };
 
 const DISTRICT_FILLS: Record<string, string> = {
@@ -292,7 +291,7 @@ export function FootprintAtlas({
   initialDemoLitIds,
   initialDemoPhotos,
 }: FootprintAtlasProps) {
-  const [section, setSection] = useState<"atlas" | "journal">("atlas");
+  const [section, setSection] = useState<"atlas" | "stats" | "journal">("atlas");
   const [showUnlitSpots, setShowUnlitSpots] = useState(false);
   const [userJournalCards, setUserJournalCards] = useState<JournalCardRecord[]>([]);
   const [userStickerCount, setUserStickerCount] = useState(0);
@@ -322,7 +321,6 @@ export function FootprintAtlas({
   const [selectedRealCity, setSelectedRealCity] = useState<string | null>(null);
   const [localJourneys, setLocalJourneys] = useState<RealJourneySummary[]>(journeys);
   const [togglingRealStop, setTogglingRealStop] = useState<string | null>(null);
-  const realCityCardRef = useRef<HTMLElement | null>(null);
 
   // 拉取当前浏览器在地图/手账保存过的真实打卡笔记，用于汇总弹窗直接展示“留下的话”
   useEffect(() => {
@@ -391,14 +389,9 @@ export function FootprintAtlas({
 
   function openRealCity(cityName: string) {
     setSection("atlas");
-    setView("china");
     setSelectedRealCity(cityName);
-    window.setTimeout(() => {
-      realCityCardRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-    }, 120);
+    setView("real");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const njStats = useMemo(
@@ -1141,70 +1134,71 @@ export function FootprintAtlas({
   return (
     <main className="bg-watercolor-paper min-h-screen px-4 pt-6 pb-32 sm:px-5 sm:pt-10">
       <div className="mx-auto max-w-3xl space-y-5">
-        {/* 顶部多层次水彩渐变横幅 */}
-        <header className="relative overflow-hidden rounded-[30px] border border-[#DCE4DC] bg-gradient-to-br from-[#E4F3EC] via-[#FFFDF8] to-[#FDECE1] px-6 py-6 text-[#1D352D] shadow-[0_12px_34px_rgba(36,77,67,0.08)] sm:px-7 sm:py-7">
+        {/* 顶部精简水彩横幅 */}
+        <header className="relative overflow-hidden rounded-[28px] border border-[#DCE4DC] bg-gradient-to-br from-[#E4F3EC] via-[#FFFDF8] to-[#FDECE1] px-6 py-5 text-[#1D352D] shadow-[0_12px_34px_rgba(36,77,67,0.08)] sm:px-7 sm:py-6">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-14 -right-12 h-52 w-52 rounded-full bg-[#B9DEC9]/45 blur-3xl"
+            className="pointer-events-none absolute -top-14 -right-12 h-48 w-48 rounded-full bg-[#B9DEC9]/45 blur-3xl"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-16 left-1/4 h-44 w-44 rounded-full bg-[#F8CEB4]/45 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-4 right-32 h-24 w-24 rounded-full bg-[#F5E3B3]/40 blur-2xl"
+            className="pointer-events-none absolute -bottom-16 left-1/4 h-40 w-40 rounded-full bg-[#F8CEB4]/45 blur-3xl"
           />
           <img
             src="/mascot/v7-travel/boat_full.png"
             alt=""
-            className="pointer-events-none absolute right-3 bottom-1.5 h-24 w-28 object-contain drop-shadow-[0_8px_16px_rgba(36,77,67,0.14)] select-none sm:right-5 sm:h-28 sm:w-32"
+            className="pointer-events-none absolute top-3 right-3 h-16 w-18 object-contain drop-shadow-[0_8px_16px_rgba(36,77,67,0.14)] select-none sm:top-auto sm:right-5 sm:bottom-1.5 sm:h-26 sm:w-28"
           />
           <div className="relative z-10 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6DFD1] bg-white/85 px-3 py-0.5 text-[11px] font-semibold tracking-[0.1em] text-[#245F50] shadow-2xs backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6DFD1] bg-white/85 px-3 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-[#245F50] shadow-2xs backdrop-blur-xs">
               <Globe2 className="h-3 w-3" />
               已点亮 {totalLitCityCount} 座城市{demoCountNote}
             </span>
-            {analytics.litSpots > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#EED0BE] bg-[#FFF6F0]/90 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#B45032]">
-                <Award className="h-3 w-3" />
-                累计到访 {analytics.litSpots} 处
-              </span>
-            )}
           </div>
-          <h1 className="font-editorial relative z-10 mt-2.5 text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[32px]">
-            {section === "journal" ? "我的旅行手账" : "我的旅行足迹"}
-          </h1>
-          <p className="relative z-10 mt-2 max-w-lg pr-24 text-xs leading-relaxed text-[#4C5C55] sm:pr-32 sm:text-[13px]">
+          <h1 className="font-editorial relative z-10 mt-2 text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[30px]">
             {section === "journal"
-              ? "按天收藏每一张美食、风景与合照贴纸，点击任意贴纸查看细致打卡记录与知伴批注，支持整页导出高清图。"
-              : "汇总你的真实归档旅程；当前默认附带南京、广州示例城市方便预览，可随时一键隐藏只看自己的记录。"}
-          </p>
+              ? "我的旅行手账"
+              : section === "stats"
+                ? "我的足迹分析"
+                : "我的旅行足迹"}
+          </h1>
 
-          {/* 二级功能切换：足迹地图 | 我的手账（活页贴纸本） */}
-          <div className="relative z-10 mt-4 inline-flex rounded-full border border-[#D8E1DA] bg-white/88 p-1 shadow-2xs backdrop-blur-xs">
+          {/* 三栏独立子视图切换：足迹地图 | 足迹分析 | 我的手账 */}
+          <div className="relative z-10 mt-3.5 inline-flex max-w-full rounded-full border border-[#D8E1DA] bg-white/90 p-1 shadow-2xs backdrop-blur-xs">
             <button
               type="button"
               onClick={() => setSection("atlas")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition sm:gap-1.5 sm:px-4 ${
                 section === "atlas"
                   ? "bg-[#244D43] text-white shadow-xs"
                   : "text-[#4D5C55] hover:text-[#1D352D]"
               }`}
             >
-              <MapIcon className="h-3.5 w-3.5" />
+              <MapIcon className="h-3.5 w-3.5 shrink-0" />
               足迹地图
             </button>
             <button
               type="button"
+              onClick={() => setSection("stats")}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition sm:gap-1.5 sm:px-4 ${
+                section === "stats"
+                  ? "bg-[#244D43] text-white shadow-xs"
+                  : "text-[#4D5C55] hover:text-[#1D352D]"
+              }`}
+            >
+              <PieChart className="h-3.5 w-3.5 shrink-0" />
+              足迹分析
+            </button>
+            <button
+              type="button"
               onClick={() => setSection("journal")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition sm:gap-1.5 sm:px-4 ${
                 section === "journal"
                   ? "bg-[#244D43] text-white shadow-xs"
                   : "text-[#4D5C55] hover:text-[#1D352D]"
               }`}
             >
-              <BookOpen className="h-3.5 w-3.5" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
               我的手账
               {userStickerCount > 0 && (
                 <span
@@ -1228,12 +1222,355 @@ export function FootprintAtlas({
             onUserCountChange={setUserStickerCount}
             onOpenCitySpot={(cityId, spotId) => openDemoCity(cityId, spotId)}
           />
+        ) : section === "stats" ? (
+          /* === 分区 C：独立「足迹分析」子页（已去足迹构成 + 各城与月度分布） === */
+          <section aria-label="足迹统计图表" className="space-y-4">
+            {analytics.litSpots > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                {/* 左卡：SVG 全彩实心环形图 */}
+                <div className="flex flex-col justify-between gap-4 rounded-[26px] border border-[#DCE3DA] bg-gradient-to-br from-[#F2F9F5] via-[#FFFDF9] to-[#FBF5EC] p-5 shadow-[0_6px_22px_rgba(36,77,67,0.05)] sm:col-span-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-editorial flex items-center gap-1.5 text-[15px] font-bold text-[#1B332B]">
+                        <PieChart className="h-4 w-4 text-[#2B7A69]" />
+                        已去足迹构成
+                      </h2>
+                      <span className="rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-medium text-[#245F50]">
+                        成就统计
+                      </span>
+                    </div>
+
+                    <div className="mt-4 flex items-center gap-4">
+                      <div className="relative h-28 w-28 shrink-0">
+                        <svg
+                          viewBox="0 0 112 112"
+                          className="h-full w-full -rotate-90"
+                          role="img"
+                          aria-label={`累计到访 ${analytics.litSpots} 处，景点 ${analytics.demoSightLit} 处，美食 ${analytics.demoRestLit} 处`}
+                        >
+                          <defs>
+                            <linearGradient
+                              id="fp-grad-sight"
+                              x1="0%"
+                              y1="0%"
+                              x2="100%"
+                              y2="100%"
+                            >
+                              <stop offset="0%" stopColor="#1F6A58" />
+                              <stop offset="100%" stopColor="#5AB59E" />
+                            </linearGradient>
+                            <linearGradient
+                              id="fp-grad-food"
+                              x1="0%"
+                              y1="0%"
+                              x2="100%"
+                              y2="100%"
+                            >
+                              <stop offset="0%" stopColor="#C95639" />
+                              <stop offset="100%" stopColor="#F2A081" />
+                            </linearGradient>
+                            <linearGradient
+                              id="fp-grad-real"
+                              x1="0%"
+                              y1="0%"
+                              x2="100%"
+                              y2="100%"
+                            >
+                              <stop offset="0%" stopColor="#356791" />
+                              <stop offset="100%" stopColor="#82B4DB" />
+                            </linearGradient>
+                          </defs>
+                          <circle
+                            cx="56"
+                            cy="56"
+                            r={donutR}
+                            fill="none"
+                            stroke="#ECE6DA"
+                            strokeWidth="12"
+                          />
+                          {sightArc > 0.2 && (
+                            <circle
+                              cx="56"
+                              cy="56"
+                              r={donutR}
+                              fill="none"
+                              stroke="url(#fp-grad-sight)"
+                              strokeWidth="12"
+                              strokeDasharray={`${sightArc} ${donutC - sightArc}`}
+                              strokeDashoffset={0}
+                              className="transition-all duration-500"
+                            />
+                          )}
+                          {foodArc > 0.2 && (
+                            <circle
+                              cx="56"
+                              cy="56"
+                              r={donutR}
+                              fill="none"
+                              stroke="url(#fp-grad-food)"
+                              strokeWidth="12"
+                              strokeDasharray={`${foodArc} ${donutC - foodArc}`}
+                              strokeDashoffset={-sightArc}
+                              className="transition-all duration-500"
+                            />
+                          )}
+                          {realArc > 0.2 && (
+                            <circle
+                              cx="56"
+                              cy="56"
+                              r={donutR}
+                              fill="none"
+                              stroke="url(#fp-grad-real)"
+                              strokeWidth="12"
+                              strokeDasharray={`${realArc} ${donutC - realArc}`}
+                              strokeDashoffset={-(sightArc + foodArc)}
+                              className="transition-all duration-500"
+                            />
+                          )}
+                        </svg>
+                        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                          <span className="font-editorial text-xl font-bold text-[#1B332B]">
+                            {analytics.litSpots}
+                            <span className="ml-0.5 font-sans text-[10px] font-medium text-[#5E6D66]">
+                              处
+                            </span>
+                          </span>
+                          <span className="text-[9.5px] text-[#6A7771]">
+                            累计足迹
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-2.5 text-[11px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[#30443C]">
+                            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#1F6A58] to-[#5AB59E]" />
+                            景点漫步
+                          </span>
+                          <span className="font-semibold text-[#1E5648]">
+                            {analytics.demoSightLit} 处
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[#30443C]">
+                            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#C95639] to-[#F2A081]" />
+                            地道美食
+                          </span>
+                          <span className="font-semibold text-[#B44D30]">
+                            {analytics.demoRestLit} 处
+                          </span>
+                        </div>
+                        {analytics.realStops > 0 && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[#30443C]">
+                              <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#356791] to-[#82B4DB]" />
+                              真实归档
+                            </span>
+                            <span className="font-semibold text-[#2E6291]">
+                              {analytics.realStops} 处
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 rounded-2xl border border-[#DFE7E0] bg-white/85 p-3">
+                    <p className="text-[11px] leading-relaxed text-[#46574F]">
+                      已记录{" "}
+                      <strong className="font-semibold text-[#1E5648]">
+                        {visitedDigest.sights.length} 处景点
+                      </strong>{" "}
+                      与{" "}
+                      <strong className="font-semibold text-[#B44D30]">
+                        {visitedDigest.restaurants.length} 家餐厅
+                      </strong>
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDigestModal("restaurant")}
+                        className="cursor-pointer rounded-full border border-[#ECCDBE] bg-[#FDF2EB] px-2.5 py-1 text-[10.5px] font-semibold text-[#A8482B] transition hover:bg-[#FAE4D7]"
+                      >
+                        看吃过的餐厅 →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDigestModal("all")}
+                        className="cursor-pointer rounded-full border border-[#D4DFD8] bg-[#F2F7F4] px-2.5 py-1 text-[10.5px] font-medium text-[#1E5446] transition hover:bg-[#E4EFE9]"
+                      >
+                        全部清单与留言
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 右卡：各城足迹排行渐变条 + 月度堆叠柱状图 */}
+                <div className="flex flex-col justify-between gap-4 rounded-[26px] border border-[#E7DCD0] bg-gradient-to-br from-[#FDF6EE] via-[#FFFDF9] to-[#F1F6FA] p-5 shadow-[0_6px_22px_rgba(36,77,67,0.05)] sm:col-span-7">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-editorial flex items-center gap-1.5 text-[15px] font-bold text-[#1B332B]">
+                        <BarChart3 className="h-4 w-4 text-[#C85A3D]" />
+                        各城足迹与月度分布
+                      </h2>
+                      <span className="text-[10px] text-[#7A847E]">
+                        点城市查看详情
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {analytics.cityBars
+                        .filter((b) => b.lit > 0)
+                        .map((bar) => {
+                          const relPct = Math.round(
+                            (bar.lit / maxCityLit) * 100
+                          );
+                          return (
+                            <button
+                              key={bar.key}
+                              type="button"
+                              onClick={() => {
+                                if (bar.demoId) openDemoCity(bar.demoId);
+                                else openRealCity(bar.city);
+                              }}
+                              className="group block w-full cursor-pointer text-left"
+                            >
+                              <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]">
+                                <span className="font-semibold text-[#21362E] group-hover:text-[#1D5C4C]">
+                                  {bar.city}
+                                  <span className="ml-1.5 text-[10px] font-normal text-[#79847E]">
+                                    {bar.sub}
+                                  </span>
+                                </span>
+                                <span className="font-mono text-[10.5px] font-semibold text-[#245A4B]">
+                                  已去 {bar.lit} 处 →
+                                </span>
+                              </div>
+                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F3EDE2]">
+                                <div
+                                  className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${bar.barClass}`}
+                                  style={{
+                                    width: `${Math.max(14, relPct)}%`,
+                                  }}
+                                />
+                              </div>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+
+                  {analytics.monthlyBars.length > 0 && (
+                    <div className="border-t border-dashed border-[#E5DDD0] pt-3">
+                      <div className="mb-2 flex items-center justify-between text-[10.5px] text-[#6C7771]">
+                        <span className="font-medium text-[#47554E]">
+                          按月打卡分布
+                        </span>
+                        <span className="inline-flex items-center gap-2.5">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="h-2 w-2 rounded-xs bg-[#2B7A69]" />
+                            景点
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="h-2 w-2 rounded-xs bg-[#DF7657]" />
+                            美食
+                          </span>
+                          {analytics.realStops > 0 && (
+                            <span className="inline-flex items-center gap-1">
+                              <span className="h-2 w-2 rounded-xs bg-[#4D81AD]" />
+                              归档
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex items-end justify-around gap-3 pt-1">
+                        {analytics.monthlyBars.map((m) => {
+                          const sum = m.sight + m.food + m.real;
+                          const totalH = Math.max(
+                            sum > 0 ? 14 : 4,
+                            Math.round((sum / analytics.maxMonthly) * 52)
+                          );
+                          const sightH =
+                            sum > 0 ? Math.round((m.sight / sum) * totalH) : 0;
+                          const foodH =
+                            sum > 0 ? Math.round((m.food / sum) * totalH) : 0;
+                          const realH = Math.max(0, totalH - sightH - foodH);
+                          return (
+                            <div
+                              key={m.month}
+                              className="flex flex-1 flex-col items-center gap-1"
+                            >
+                              <span className="font-mono text-[10px] font-semibold text-[#3C4B44]">
+                                {sum} 处
+                              </span>
+                              <div className="flex h-[54px] w-full max-w-[54px] flex-col justify-end rounded-xl bg-[#F2ECE0]/85 p-1">
+                                <div className="flex w-full flex-col overflow-hidden rounded-lg transition-all duration-500">
+                                  {realH > 0 && (
+                                    <div
+                                      className="w-full bg-gradient-to-b from-[#6FA6D3] to-[#3B6D97]"
+                                      style={{ height: `${realH}px` }}
+                                    />
+                                  )}
+                                  {foodH > 0 && (
+                                    <div
+                                      className="w-full bg-gradient-to-b from-[#F19F80] to-[#CF5E3F]"
+                                      style={{ height: `${foodH}px` }}
+                                    />
+                                  )}
+                                  {sightH > 0 && (
+                                    <div
+                                      className="w-full bg-gradient-to-b from-[#55B099] to-[#226A59]"
+                                      style={{ height: `${sightH}px` }}
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                              <span className="text-[10.5px] font-medium text-[#35453E]">
+                                {m.label}
+                              </span>
+                              {m.tag && (
+                                <span className="-mt-0.5 truncate text-[9.5px] text-[#7D8782]">
+                                  {m.tag}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-[26px] border border-dashed border-[#D3CCB9] bg-[#FFFDF8] p-8 text-center">
+                <p className="text-sm font-semibold text-[#233C34]">
+                  还没有可统计的足迹数据
+                </p>
+                <div className="mt-3 flex justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDemo(true)}
+                    className="cursor-pointer rounded-full bg-[#244D43] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1B3C34]"
+                  >
+                    开启南京/广州示例预览
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSection("atlas")}
+                    className="cursor-pointer rounded-full border border-[#D4DDD7] bg-white px-4 py-1.5 text-xs font-medium text-[#244D43] hover:bg-[#F1F6F3]"
+                  >
+                    返回足迹地图
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
         ) : (
           <>
-        {/* 4 张统一文字描述的可点击渐变统计卡（去掉晦涩无图例双色条） */}
+        {/* 2 张清爽概览卡：点亮城市 & 留念手账（详细景点/餐厅清单收纳至地图右上角「打卡清单」按钮） */}
         <section
           aria-label="足迹数据概览"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+          className="grid grid-cols-2 gap-3"
         >
           {/* 卡 1：点亮城市 */}
           <button
@@ -1244,10 +1581,10 @@ export function FootprintAtlas({
                 .getElementById("china-footprint-card")
                 ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }}
-            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#C5DFD1] bg-gradient-to-br from-[#DFF2E8] via-[#EFF8F3] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(36,77,67,0.05)] transition hover:-translate-y-0.5 hover:border-[#286A59]/50"
+            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#C5DFD1] bg-gradient-to-br from-[#DFF2E8] via-[#EFF8F3] to-[#FFFDFB] p-4 text-left shadow-[0_6px_18px_rgba(36,77,67,0.05)] transition hover:-translate-y-0.5 hover:border-[#286A59]/50"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#355A4D]">
+              <span className="text-xs font-medium text-[#355A4D]">
                 点亮城市
               </span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/85 text-[#1F6452] shadow-2xs">
@@ -1260,70 +1597,20 @@ export function FootprintAtlas({
                 座
               </span>
             </p>
-            <p className="mt-1 truncate text-[10.5px] text-[#4E6E62]">
+            <p className="mt-1 truncate text-[11px] text-[#4E6E62]">
               覆盖 {analytics.provinceCount} 个省份 · 看地图
             </p>
           </button>
 
-          {/* 卡 2：走过的景点（点开景点汇总与留言） */}
-          <button
-            type="button"
-            onClick={() => setDigestModal("sight")}
-            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#F0D0BE] bg-gradient-to-br from-[#FDE8DC] via-[#FEF3EC] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(180,80,50,0.05)] transition hover:-translate-y-0.5 hover:border-[#D96B4D]/55"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#7B4431]">
-                走过的景点
-              </span>
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/85 text-[#C25739] shadow-2xs">
-                <Landmark className="h-3.5 w-3.5" />
-              </span>
-            </div>
-            <p className="font-editorial mt-2 text-2xl font-bold text-[#522719]">
-              {visitedDigest.sights.length}
-              <span className="ml-1 font-sans text-xs font-medium text-[#8C5B49]">
-                处
-              </span>
-            </p>
-            <p className="mt-1 truncate text-[10.5px] text-[#8E5B48] group-hover:text-[#A8482B]">
-              {visitedDigest.sightPreview} →
-            </p>
-          </button>
-
-          {/* 卡 3：吃过的餐厅（点开餐厅汇总与留下的话） */}
-          <button
-            type="button"
-            onClick={() => setDigestModal("restaurant")}
-            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#E8D8B0] bg-gradient-to-br from-[#FAF0D5] via-[#FDF7E8] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(140,100,30,0.05)] transition hover:-translate-y-0.5 hover:border-[#B88B32]/55"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#6F5420]">
-                吃过的餐厅
-              </span>
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/85 text-[#9C701F] shadow-2xs">
-                <Utensils className="h-3.5 w-3.5" />
-              </span>
-            </div>
-            <p className="font-editorial mt-2 text-2xl font-bold text-[#44310E]">
-              {visitedDigest.restaurants.length}
-              <span className="ml-1 font-sans text-xs font-medium text-[#8E7647]">
-                家
-              </span>
-            </p>
-            <p className="mt-1 truncate text-[10.5px] text-[#7D6128] group-hover:text-[#5E4514]">
-              {visitedDigest.restaurantPreview} →
-            </p>
-          </button>
-
-          {/* 卡 4：留念照片 / 直达活页手账 */}
+          {/* 卡 2：留念手账 */}
           <button
             type="button"
             onClick={() => setSection("journal")}
-            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#C7DAED] bg-gradient-to-br from-[#E2EEF9] via-[#EFF6FC] to-[#FFFDFB] p-3.5 text-left shadow-[0_6px_18px_rgba(44,93,138,0.05)] transition hover:-translate-y-0.5 hover:border-[#3D72A3]/55"
+            className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-[#C7DAED] bg-gradient-to-br from-[#E2EEF9] via-[#EFF6FC] to-[#FFFDFB] p-4 text-left shadow-[0_6px_18px_rgba(44,93,138,0.05)] transition hover:-translate-y-0.5 hover:border-[#3D72A3]/55"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#2F5376]">
-                留念照片
+              <span className="text-xs font-medium text-[#2F5376]">
+                留念手账
               </span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/85 text-[#2E6291] shadow-2xs">
                 <Camera className="h-3.5 w-3.5" />
@@ -1335,46 +1622,57 @@ export function FootprintAtlas({
                 张
               </span>
             </p>
-            <p className="mt-1 truncate text-[10.5px] text-[#4C6D8C] group-hover:text-[#1D4E78]">
-              去翻贴纸与感想 →
+            <p className="mt-1 truncate text-[11px] text-[#4C6D8C] group-hover:text-[#1D4E78]">
+              去翻每日贴纸与感想 →
             </p>
           </button>
         </section>
 
-        {/* 正在进行中的真实行程（柔和青绿-暖米渐变） */}
-        {ongoing.map((j) => (
-          <Link
-            key={j.id}
-            href={"/trip/" + j.id}
-            className="flex items-center gap-3 rounded-[22px] border border-[#BBD8C9] bg-gradient-to-r from-[#DFF2E9] via-[#EFF8F4] to-[#FDF9F0] p-4 shadow-[0_4px_14px_rgba(36,77,67,0.05)] transition hover:border-[#244D43]/45 hover:shadow-[0_6px_20px_rgba(36,77,67,0.09)]"
-          >
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-[#244d43] shadow-2xs">
-              <Compass size={20} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <strong className="font-editorial shrink-0 whitespace-nowrap text-base text-[#1B332B]">
-                  {j.city}
-                </strong>
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#244D43]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1E594A]">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2E7D6F]" />
-                  进行中
+        {/* 正在进行中的真实行程（足迹页仅展示最新 1 条，避免把中国地图挤出首屏；更多小队直达 /trips） */}
+        {ongoing.length > 0 && (
+          <div className="space-y-2">
+            {ongoing.slice(0, 1).map((j) => (
+              <Link
+                key={j.id}
+                href={"/trip/" + j.id}
+                className="flex items-center gap-3 rounded-[22px] border border-[#BBD8C9] bg-gradient-to-r from-[#DFF2E9] via-[#EFF8F4] to-[#FDF9F0] px-4 py-3 shadow-[0_4px_14px_rgba(36,77,67,0.05)] transition hover:border-[#244D43]/45 hover:shadow-[0_6px_20px_rgba(36,77,67,0.09)]"
+              >
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-[#244d43] shadow-2xs">
+                  <Compass size={18} />
                 </span>
-                {j.date && (
-                  <span className="whitespace-nowrap text-[11px] font-medium text-[#5A6D65]">
-                    {j.date} · #{j.id.slice(-4).toUpperCase()}
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <strong className="font-editorial shrink-0 whitespace-nowrap text-[15px] text-[#1B332B]">
+                      {j.city}
+                    </strong>
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#244D43]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1E594A]">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2E7D6F]" />
+                      进行中
+                    </span>
+                    {j.date && (
+                      <span className="whitespace-nowrap text-[11px] font-medium text-[#5A6D65]">
+                        {j.date}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-              <small className="mt-0.5 block text-xs text-[#4A6359]">
-                这趟行程还在路上，点这里继续协作或点亮站点
-              </small>
-            </span>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#244D43] px-3 py-1.5 text-xs font-semibold text-white">
-              回到行程 →
-            </span>
-          </Link>
-        ))}
+                </span>
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-[#244D43] px-3 py-1.5 text-xs font-semibold text-white">
+                  回到行程 →
+                </span>
+              </Link>
+            ))}
+            {ongoing.length > 1 && (
+              <div className="flex justify-end px-1">
+                <Link
+                  href="/trips"
+                  className="text-[11px] font-medium text-[#2E6B5D] hover:underline"
+                >
+                  还有 {ongoing.length - 1} 个进行中小队 → 去「小队」查看
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 交互地图主卡片：全国地图 ↔ 南京 / 广州市内地图 */}
         <AnimatePresence mode="wait" initial={false}>
@@ -1402,27 +1700,38 @@ export function FootprintAtlas({
                             realCities.some(
                               (c) => matchCityGeo(c)?.provinceName === hoveredProvince
                             )
-                              ? " · 点击查看你在这趟旅行点亮的足迹与站点"
+                              ? " · 点击查看足迹"
                               : showDemo && hoveredProvince === "江苏省"
-                                ? " · 点击进入南京示例足迹"
+                                ? " · 点击查看南京示例"
                                 : showDemo && hoveredProvince === "广东省"
-                                  ? " · 点击进入广州示例足迹"
+                                  ? " · 点击查看广州示例"
                                   : ""
                           }`
                         : realLitCities.size > 0
-                          ? `已点亮你的真实足迹：${[...realLitCities].join("、")}（点击对应省份或城市标记查看详情与补点亮）`
+                          ? `已点亮：${[...realLitCities].join("、")}（点击省份查看详情）`
                           : showDemo
-                            ? "结束任意城市行程后会自动点亮对应省份；当前可先点击南京/广州示例体验"
-                            : "结束任意一趟旅行后，对应城市与省份会自动在这里点亮"}
+                            ? "点击高亮省份查看示例城市，或结束行程自动点亮"
+                            : "结束一趟行程后，对应城市与省份会自动点亮"}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowDemo((v) => !v)}
-                    className="cursor-pointer rounded-full border border-[#d2d8cb] bg-[#f7f5ee] px-3 py-1.5 text-xs font-medium text-[#3b5248] transition hover:bg-[#eef3ec]"
-                  >
-                    {showDemo ? "隐藏示例城市" : "开启示例城市"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {visitedDigest.all.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDigestModal("all")}
+                        className="cursor-pointer rounded-full border border-[#d2d8cb] bg-white px-3 py-1.5 text-xs font-medium text-[#245F50] transition hover:bg-[#eef5f2]"
+                      >
+                        打卡清单 ({visitedDigest.all.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowDemo((v) => !v)}
+                      className="cursor-pointer rounded-full border border-[#d2d8cb] bg-[#f7f5ee] px-3 py-1.5 text-xs font-medium text-[#3b5248] transition hover:bg-[#eef3ec]"
+                    >
+                      {showDemo ? "隐藏示例城市" : "开启示例城市"}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="relative bg-gradient-to-b from-[#f3f6f1] to-[#edf2eb] px-2 pt-3 pb-2 sm:px-4">
@@ -1682,542 +1991,128 @@ export function FootprintAtlas({
                   </svg>
                 </div>
 
-                {/* 已点亮示例城市快速入口（渐变卡片 + 到访勋章，不展示未打卡比例） */}
-                {showDemo && (
-                  <div className="grid grid-cols-1 gap-3 border-t border-[#ebe8dc] bg-gradient-to-b from-[#FAF8F2]/80 to-[#FFFDF9] p-4 sm:grid-cols-2 sm:px-5">
-                    {demoCityCards.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => openDemoCity(c.id)}
-                        className={`group flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-2.5 pr-3.5 text-left shadow-[0_3px_12px_rgba(36,77,67,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(36,77,67,0.08)] ${c.cardGradient}`}
-                      >
-                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-white/90 bg-[#efeae0] shadow-xs">
-                          <img
-                            src={c.cover}
-                            alt={`${c.name} 合照缩略图`}
-                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-editorial text-base font-bold text-[#1D332B]">
-                              {c.name}
+                {/* 已点亮城市紧凑入口（真实归档城市 + 示例城市统一收敛为精简卡片，点进单独查看） */}
+                {(realCities.length > 0 || showDemo) && (
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-[#ebe8dc] bg-gradient-to-b from-[#FAF8F2]/80 to-[#FFFDF9] p-4 sm:grid-cols-2 sm:px-5">
+                    {realCities.map((cityName) => {
+                      const cityJourneys = endedJourneys.filter(
+                        (j) => j.city === cityName
+                      );
+                      const totalStops = cityJourneys.reduce(
+                        (sum, j) => sum + j.stops.length,
+                        0
+                      );
+                      const litStops = cityJourneys.reduce(
+                        (sum, j) => sum + j.stops.filter((s) => s.visited).length,
+                        0
+                      );
+                      const latestDate = cityJourneys[0]?.date || "";
+                      const geo = matchCityGeo(cityName);
+                      const coverSrc = getDefaultSpotPhoto(
+                        cityName,
+                        cityName,
+                        "sight"
+                      );
+                      return (
+                        <button
+                          key={`real-city-${cityName}`}
+                          type="button"
+                          onClick={() => openRealCity(cityName)}
+                          className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-[#C3DDD0] bg-gradient-to-br from-[#E4F4EC] via-[#F4FAF7] to-[#FFFDFB] p-2.5 pr-3.5 text-left shadow-[0_3px_12px_rgba(36,77,67,0.05)] transition hover:-translate-y-0.5 hover:border-[#245F50]/50 hover:shadow-[0_8px_20px_rgba(36,77,67,0.1)]"
+                        >
+                          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/90 bg-[#e6efe9] shadow-xs">
+                            <img
+                              src={coverSrc}
+                              alt={`${cityName} 足迹`}
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-editorial text-base font-bold text-[#1D332B]">
+                                {cityName}
+                              </span>
+                              <span className="rounded-full border border-[#BBD8C9] bg-white/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#1F5E4D]">
+                                真实足迹
+                              </span>
+                            </div>
+                            <p className="truncate text-[11px] font-medium text-[#46574F]">
+                              {geo ? `${geo.provinceName} · ` : ""}
+                              {cityJourneys.length} 趟归档
+                              {totalStops > 0 ? ` · ${litStops}/${totalStops} 站` : ""}
+                            </p>
+                            {latestDate && (
+                              <p className="text-[10px] text-[#75817A]">
+                                {latestDate}
+                              </p>
+                            )}
+                          </div>
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#244D43] text-white transition group-hover:translate-x-0.5 group-hover:bg-[#1b3a32]">
+                            <ChevronRight size={14} />
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    {showDemo &&
+                      demoCityCards.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => openDemoCity(c.id)}
+                          className={`group flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-2.5 pr-3.5 text-left shadow-[0_3px_12px_rgba(36,77,67,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(36,77,67,0.08)] ${c.cardGradient}`}
+                        >
+                          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/90 bg-[#efeae0] shadow-xs">
+                            <img
+                              src={c.cover}
+                              alt={`${c.name} 合照缩略图`}
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-editorial text-base font-bold text-[#1D332B]">
+                                {c.name}
+                              </span>
+                              <span
+                                className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-semibold ${c.badgeClass}`}
+                              >
+                                示例
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-medium text-[#46574F]">
+                              景点 {c.stats.sightLit} 处 · 美食 {c.stats.restLit} 处
+                            </p>
+                            <p className="text-[10px] text-[#75817A]">
+                              {c.dateLabel}
+                              {c.stats.totalPhotos > 0
+                                ? ` · 自传 ${c.stats.totalPhotos} 张`
+                                : ""}
+                            </p>
+                          </div>
+                          <div
+                            className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-full text-white shadow-xs"
+                            style={{
+                              background: `linear-gradient(135deg, ${c.ringStart}, ${c.ringEnd})`,
+                            }}
+                          >
+                            <span className="font-editorial text-xs leading-none font-bold">
+                              {c.stats.lit}
                             </span>
-                            <span
-                              className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-semibold ${c.badgeClass}`}
-                            >
-                              示例
+                            <span className="mt-0.5 text-[8px] leading-none opacity-90">
+                              站已去
                             </span>
                           </div>
-                          <p className="text-[11px] font-medium text-[#46574F]">
-                            景点 {c.stats.sightLit} 处 · 美食 {c.stats.restLit} 处
-                          </p>
-                          <p className="text-[10px] text-[#75817A]">
-                            {c.dateLabel}
-                            {c.stats.totalPhotos > 0
-                              ? ` · 自传 ${c.stats.totalPhotos} 张`
-                              : ""}
-                          </p>
-                        </div>
-                        {/* 实心成就徽章 */}
-                        <div
-                          className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-full text-white shadow-xs"
-                          style={{
-                            background: `linear-gradient(135deg, ${c.ringStart}, ${c.ringEnd})`,
-                          }}
-                        >
-                          <span className="font-editorial text-sm leading-none font-bold">
-                            {c.stats.lit}
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#244D43] text-white transition group-hover:translate-x-0.5 group-hover:bg-[#1b3a32]">
+                            <ChevronRight size={14} />
                           </span>
-                          <span className="mt-0.5 text-[8.5px] leading-none opacity-90">
-                            站已去
-                          </span>
-                        </div>
-                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#244D43] text-white transition group-hover:translate-x-0.5 group-hover:bg-[#1b3a32]">
-                          <ChevronRight size={14} />
-                        </span>
-                      </button>
-                    ))}
+                        </button>
+                      ))}
                   </div>
                 )}
               </div>
 
-              {/* 真实已点亮城市足迹档案（支持全国任意城市查看站点、事后补点亮与传照片） */}
-              {endedJourneys.length > 0 && (
-                <section
-                  ref={realCityCardRef}
-                  aria-label="你的真实足迹城市"
-                  className="space-y-3 rounded-[26px] border border-[#CFE0D7] bg-gradient-to-br from-[#F2FAF6] via-[#FFFDF9] to-[#FAF6EC] p-5 shadow-[0_8px_24px_rgba(36,77,67,0.06)]"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-editorial flex items-center gap-1.5 text-base font-bold text-[#1D352D]">
-                        <MapPin className="h-4 w-4 text-[#286a59]" />
-                        我点亮的真实城市足迹（{realCities.length} 座城市 · {endedJourneys.length} 趟）
-                      </h3>
-                      <p className="mt-0.5 text-xs text-[#57665E]">
-                        每结束一趟行程都会自动点亮对应省份；点击下方任意站点可补点亮打卡或上传照片留念。
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRealCity(null)}
-                        className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
-                          selectedRealCity === null
-                            ? "bg-[#244D43] text-white"
-                            : "bg-white text-[#4A5A52] hover:bg-[#EAF2EE]"
-                        }`}
-                      >
-                        全部 ({realCities.length})
-                      </button>
-                      {realCities.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => setSelectedRealCity(c)}
-                          className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
-                            selectedRealCity === c
-                              ? "bg-[#244D43] text-white"
-                              : "bg-white text-[#4A5A52] hover:bg-[#EAF2EE]"
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    {endedJourneys
-                      .filter(
-                        (j) =>
-                          selectedRealCity === null || j.city === selectedRealCity
-                      )
-                      .map((j) => {
-                        const checkedCount = j.stops.filter((s) => s.visited).length;
-                        const geo = matchCityGeo(j.city);
-                        return (
-                          <div
-                            key={j.id}
-                            className="rounded-2xl border border-[#DCE5DE] bg-white/95 p-4 space-y-3"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-[#244D43] px-2.5 py-0.5 text-xs font-bold text-white">
-                                  {j.city}
-                                </span>
-                                {geo && (
-                                  <span className="rounded-full bg-[#E8F4EE] px-2 py-0.5 text-[11px] font-medium text-[#1F5E4D]">
-                                    已点亮 {geo.provinceName}
-                                  </span>
-                                )}
-                                <span className="text-xs text-[#66736C]">
-                                  {j.date} · 已点亮 {checkedCount}/{j.stops.length} 站
-                                </span>
-                              </div>
-                              <Link
-                                href={`/trip/${j.id}`}
-                                className="text-xs font-semibold text-[#2E7D6F] hover:underline"
-                              >
-                                回看行程 →
-                              </Link>
-                            </div>
-
-                            {j.stops.length > 0 ? (
-                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                {j.stops.map((st) => {
-                                  const isBusy =
-                                    togglingRealStop === `${j.id}::${st.key}`;
-                                  return (
-                                    <div
-                                      key={st.key}
-                                      className={`rounded-xl border p-3 transition ${
-                                        st.visited
-                                          ? "border-[#9EC7B7] bg-[#F2FAF6]"
-                                          : "border-[#E5E0D5] bg-[#FAF9F5]"
-                                      }`}
-                                    >
-                                      <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0 flex-1">
-                                          <p className="text-xs font-semibold text-[#21362E]">
-                                            D{st.day} · {st.name}
-                                          </p>
-                                          {st.note && (
-                                            <p className="mt-0.5 text-[11px] text-[#66736C]">
-                                              {st.note}
-                                            </p>
-                                          )}
-                                        </div>
-                                        <button
-                                          type="button"
-                                          disabled={isBusy}
-                                          onClick={() =>
-                                            void toggleRealJourneyStop(j, st.key)
-                                          }
-                                          className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                                            st.visited
-                                              ? "bg-[#244D43] text-white"
-                                              : "border border-[#2E7D6F] bg-white text-[#2E7D6F] hover:bg-[#EAF4F0]"
-                                          }`}
-                                        >
-                                          {st.visited ? "已点亮 ✓" : "补点亮"}
-                                        </button>
-                                      </div>
-                                      <div className="mt-2">
-                                        <StopAlbum
-                                          trip={j.id}
-                                          stop={st.key}
-                                          initial={st.photos}
-                                        />
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <p className="text-xs text-[#6B7771]">
-                                该趟行程已归档并点亮对应省份。
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                  </div>
-                </section>
-              )}
-
-              {/* 足迹可视化图表双卡：100% 已去过构成环 + 各城足迹与月度分布 */}
-              {analytics.litSpots > 0 && (
-                <section
-                  aria-label="足迹统计图表"
-                  className="grid grid-cols-1 gap-4 sm:grid-cols-12"
-                >
-                  {/* 左卡：SVG 全彩实心环形图（仅展示已去过的类型占比，去掉灰色“待去打卡”） */}
-                  <div className="flex flex-col justify-between gap-4 rounded-[26px] border border-[#DCE3DA] bg-gradient-to-br from-[#F2F9F5] via-[#FFFDF9] to-[#FBF5EC] p-5 shadow-[0_6px_22px_rgba(36,77,67,0.05)] sm:col-span-5">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="font-editorial flex items-center gap-1.5 text-[15px] font-bold text-[#1B332B]">
-                          <PieChart className="h-4 w-4 text-[#2B7A69]" />
-                          已去足迹构成
-                        </h2>
-                        <span className="rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-medium text-[#245F50]">
-                          成就统计
-                        </span>
-                      </div>
-
-                      <div className="mt-4 flex items-center gap-4">
-                      <div className="relative h-28 w-28 shrink-0">
-                        <svg
-                          viewBox="0 0 112 112"
-                          className="h-full w-full -rotate-90"
-                          role="img"
-                          aria-label={`累计到访 ${analytics.litSpots} 处，景点 ${analytics.demoSightLit} 处，美食 ${analytics.demoRestLit} 处`}
-                        >
-                          <defs>
-                            <linearGradient
-                              id="fp-grad-sight"
-                              x1="0%"
-                              y1="0%"
-                              x2="100%"
-                              y2="100%"
-                            >
-                              <stop offset="0%" stopColor="#1F6A58" />
-                              <stop offset="100%" stopColor="#5AB59E" />
-                            </linearGradient>
-                            <linearGradient
-                              id="fp-grad-food"
-                              x1="0%"
-                              y1="0%"
-                              x2="100%"
-                              y2="100%"
-                            >
-                              <stop offset="0%" stopColor="#C95639" />
-                              <stop offset="100%" stopColor="#F2A081" />
-                            </linearGradient>
-                            <linearGradient
-                              id="fp-grad-real"
-                              x1="0%"
-                              y1="0%"
-                              x2="100%"
-                              y2="100%"
-                            >
-                              <stop offset="0%" stopColor="#356791" />
-                              <stop offset="100%" stopColor="#82B4DB" />
-                            </linearGradient>
-                          </defs>
-                          <circle
-                            cx="56"
-                            cy="56"
-                            r={donutR}
-                            fill="none"
-                            stroke="#ECE6DA"
-                            strokeWidth="12"
-                          />
-                          {sightArc > 0.2 && (
-                            <circle
-                              cx="56"
-                              cy="56"
-                              r={donutR}
-                              fill="none"
-                              stroke="url(#fp-grad-sight)"
-                              strokeWidth="12"
-                              strokeDasharray={`${sightArc} ${donutC - sightArc}`}
-                              strokeDashoffset={0}
-                              className="transition-all duration-500"
-                            />
-                          )}
-                          {foodArc > 0.2 && (
-                            <circle
-                              cx="56"
-                              cy="56"
-                              r={donutR}
-                              fill="none"
-                              stroke="url(#fp-grad-food)"
-                              strokeWidth="12"
-                              strokeDasharray={`${foodArc} ${donutC - foodArc}`}
-                              strokeDashoffset={-sightArc}
-                              className="transition-all duration-500"
-                            />
-                          )}
-                          {realArc > 0.2 && (
-                            <circle
-                              cx="56"
-                              cy="56"
-                              r={donutR}
-                              fill="none"
-                              stroke="url(#fp-grad-real)"
-                              strokeWidth="12"
-                              strokeDasharray={`${realArc} ${donutC - realArc}`}
-                              strokeDashoffset={-(sightArc + foodArc)}
-                              className="transition-all duration-500"
-                            />
-                          )}
-                        </svg>
-                        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                          <span className="font-editorial text-xl font-bold text-[#1B332B]">
-                            {analytics.litSpots}
-                            <span className="ml-0.5 font-sans text-[10px] font-medium text-[#5E6D66]">
-                              处
-                            </span>
-                          </span>
-                          <span className="text-[9.5px] text-[#6A7771]">
-                            累计足迹
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-2.5 text-[11px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-[#30443C]">
-                            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#1F6A58] to-[#5AB59E]" />
-                            景点漫步
-                          </span>
-                          <span className="font-semibold text-[#1E5648]">
-                            {analytics.demoSightLit} 处
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-[#30443C]">
-                            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#C95639] to-[#F2A081]" />
-                            地道美食
-                          </span>
-                          <span className="font-semibold text-[#B44D30]">
-                            {analytics.demoRestLit} 处
-                          </span>
-                        </div>
-                        {analytics.realStops > 0 && (
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[#30443C]">
-                              <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#356791] to-[#82B4DB]" />
-                              真实归档
-                            </span>
-                            <span className="font-semibold text-[#2E6291]">
-                              {analytics.realStops} 处
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    </div>
-
-                    {/* 底部直达“餐厅/景点与留言汇总”（不再重复画第二根比例条） */}
-                    <div className="space-y-2 rounded-2xl border border-[#DFE7E0] bg-white/85 p-3">
-                      <p className="text-[11px] leading-relaxed text-[#46574F]">
-                        已打卡{" "}
-                        <strong className="font-semibold text-[#1E5648]">
-                          {visitedDigest.sights.length} 处景点
-                        </strong>{" "}
-                        与{" "}
-                        <strong className="font-semibold text-[#B44D30]">
-                          {visitedDigest.restaurants.length} 家餐厅
-                        </strong>
-                        ，点下方直接看完整清单和当时留下的话。
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setDigestModal("restaurant")}
-                          className="cursor-pointer rounded-full border border-[#ECCDBE] bg-[#FDF2EB] px-2.5 py-1 text-[10.5px] font-semibold text-[#A8482B] transition hover:bg-[#FAE4D7]"
-                        >
-                          看吃过的餐厅 →
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDigestModal("all")}
-                          className="cursor-pointer rounded-full border border-[#D4DFD8] bg-[#F2F7F4] px-2.5 py-1 text-[10.5px] font-medium text-[#1E5446] transition hover:bg-[#E4EFE9]"
-                        >
-                          全部清单与留言
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 右卡：各城足迹排行渐变条 + 月度堆叠柱状图 */}
-                  <div className="flex flex-col justify-between gap-4 rounded-[26px] border border-[#E7DCD0] bg-gradient-to-br from-[#FDF6EE] via-[#FFFDF9] to-[#F1F6FA] p-5 shadow-[0_6px_22px_rgba(36,77,67,0.05)] sm:col-span-7">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="font-editorial flex items-center gap-1.5 text-[15px] font-bold text-[#1B332B]">
-                          <BarChart3 className="h-4 w-4 text-[#C85A3D]" />
-                          各城足迹与月度分布
-                        </h2>
-                        <span className="text-[10px] text-[#7A847E]">
-                          点击城市条可进入地图
-                        </span>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        {analytics.cityBars
-                          .filter((b) => b.lit > 0)
-                          .map((bar) => {
-                            const relPct = Math.round(
-                              (bar.lit / maxCityLit) * 100
-                            );
-                            return (
-                              <button
-                                key={bar.key}
-                                type="button"
-                                disabled={!bar.demoId}
-                                onClick={() => {
-                                  if (bar.demoId) openDemoCity(bar.demoId);
-                                }}
-                                className={`block w-full text-left ${
-                                  bar.demoId
-                                    ? "group cursor-pointer"
-                                    : "cursor-default"
-                                }`}
-                              >
-                                <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]">
-                                  <span className="font-semibold text-[#21362E] group-hover:text-[#1D5C4C]">
-                                    {bar.city}
-                                    <span className="ml-1.5 text-[10px] font-normal text-[#79847E]">
-                                      {bar.sub}
-                                    </span>
-                                  </span>
-                                  <span className="font-mono text-[10.5px] font-semibold text-[#245A4B]">
-                                    已去 {bar.lit} 处
-                                  </span>
-                                </div>
-                                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F3EDE2]">
-                                  <div
-                                    className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${bar.barClass}`}
-                                    style={{
-                                      width: `${Math.max(14, relPct)}%`,
-                                    }}
-                                  />
-                                </div>
-                              </button>
-                            );
-                          })}
-                      </div>
-                    </div>
-
-                    {/* 月度打卡堆叠圆角柱状图 */}
-                    {analytics.monthlyBars.length > 0 && (
-                      <div className="border-t border-dashed border-[#E5DDD0] pt-3">
-                        <div className="mb-2 flex items-center justify-between text-[10.5px] text-[#6C7771]">
-                          <span className="font-medium text-[#47554E]">
-                            按月打卡分布
-                          </span>
-                          <span className="inline-flex items-center gap-2.5">
-                            <span className="inline-flex items-center gap-1">
-                              <span className="h-2 w-2 rounded-xs bg-[#2B7A69]" />
-                              景点
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <span className="h-2 w-2 rounded-xs bg-[#DF7657]" />
-                              美食
-                            </span>
-                            {analytics.realStops > 0 && (
-                              <span className="inline-flex items-center gap-1">
-                                <span className="h-2 w-2 rounded-xs bg-[#4D81AD]" />
-                                归档
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex items-end justify-around gap-3 pt-1">
-                          {analytics.monthlyBars.map((m) => {
-                            const sum = m.sight + m.food + m.real;
-                            const totalH = Math.max(
-                              sum > 0 ? 14 : 4,
-                              Math.round((sum / analytics.maxMonthly) * 52)
-                            );
-                            const sightH =
-                              sum > 0 ? Math.round((m.sight / sum) * totalH) : 0;
-                            const foodH =
-                              sum > 0 ? Math.round((m.food / sum) * totalH) : 0;
-                            const realH = Math.max(0, totalH - sightH - foodH);
-                            return (
-                              <div
-                                key={m.month}
-                                className="flex flex-1 flex-col items-center gap-1"
-                              >
-                                <span className="font-mono text-[10px] font-semibold text-[#3C4B44]">
-                                  {sum} 处
-                                </span>
-                                <div className="flex h-[54px] w-full max-w-[54px] flex-col justify-end rounded-xl bg-[#F2ECE0]/85 p-1">
-                                  <div className="flex w-full flex-col overflow-hidden rounded-lg transition-all duration-500">
-                                    {realH > 0 && (
-                                      <div
-                                        className="w-full bg-gradient-to-b from-[#6FA6D3] to-[#3B6D97]"
-                                        style={{ height: `${realH}px` }}
-                                      />
-                                    )}
-                                    {foodH > 0 && (
-                                      <div
-                                        className="w-full bg-gradient-to-b from-[#F19F80] to-[#CF5E3F]"
-                                        style={{ height: `${foodH}px` }}
-                                      />
-                                    )}
-                                    {sightH > 0 && (
-                                      <div
-                                        className="w-full bg-gradient-to-b from-[#55B099] to-[#226A59]"
-                                        style={{ height: `${sightH}px` }}
-                                      />
-                                    )}
-                                  </div>
-                                </div>
-                                <span className="text-[10.5px] font-medium text-[#35453E]">
-                                  {m.label}
-                                </span>
-                                {m.tag && (
-                                  <span className="-mt-0.5 truncate text-[9.5px] text-[#7D8782]">
-                                    {m.tag}
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/* 精简版合照与手账入口横条（避免与「我的手账」大面积重复） */}
+              {/* 精简版合照与手账入口横条（足迹分析图表已独立到顶部「足迹分析」栏） */}
               {showDemo && (
                 <section className="rounded-[24px] border border-[#E4DDD0] bg-gradient-to-r from-[#FBF8F1] via-[#FFFDF9] to-[#F1F7F4] p-4 shadow-[0_4px_16px_rgba(30,64,56,0.04)] sm:px-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2226,18 +2121,25 @@ export function FootprintAtlas({
                       <h2 className="font-editorial text-sm font-bold text-[#1B332B]">
                         同行合照与每日感想
                       </h2>
-                      <span className="text-[11px] text-[#73807A]">
-                        南京 5 人小队 · 广州 6 人小队
-                      </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSection("journal")}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#244D43] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#1B3C34]"
-                    >
-                      <BookOpen className="h-3 w-3" />
-                      打开我的手账 →
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSection("stats")}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D4DFD8] bg-white px-3 py-1.5 text-[11px] font-medium text-[#245F50] transition hover:bg-[#EFF6F2]"
+                      >
+                        <PieChart className="h-3 w-3" />
+                        看足迹分析
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSection("journal")}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#244D43] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#1B3C34]"
+                      >
+                        <BookOpen className="h-3 w-3" />
+                        打开手账 →
+                      </button>
+                    </div>
                   </div>
                   <div className="mt-3 grid grid-cols-4 gap-2">
                     {featuredGroupPhotos.map((photo) => (
@@ -2261,6 +2163,153 @@ export function FootprintAtlas({
                   </div>
                 </section>
               )}
+            </motion.section>
+          ) : view === "real" ? (
+            /* 独立单城真实足迹详情页（点击真实城市卡片或地图省份才进入，不再铺满全国地图页） */
+            <motion.section
+              key={`real-city-view-${selectedRealCity ?? "all"}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden rounded-[26px] border border-[#CFE0D7] bg-[#FFFDF8] shadow-[0_8px_26px_rgba(36,77,67,0.06)]"
+            >
+              <div className="space-y-3 border-b border-[#E5ECE7] bg-gradient-to-br from-[#E6F4ED] via-[#FAFDFA] to-[#FBF7EE] px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setView("china")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#d5dccf] bg-[#f6f4ec] px-3 py-1.5 text-xs font-medium text-[#2a4239] transition hover:bg-[#ebf1ea]"
+                    >
+                      <ArrowLeft size={14} />
+                      全国地图
+                    </button>
+                    {realCities.length > 1 && (
+                      <div className="inline-flex flex-wrap rounded-full border border-[#d8dfd5] bg-[#f4f2ea] p-0.5 text-[11px]">
+                        {realCities.map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => setSelectedRealCity(c)}
+                            className={`cursor-pointer rounded-full px-2.5 py-1 font-medium transition ${
+                              selectedRealCity === c
+                                ? "bg-[#244D43] text-white"
+                                : "text-[#58655f] hover:text-[#1f3b33]"
+                            }`}
+                          >
+                            {c}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {(() => {
+                  const targetCity = selectedRealCity ?? realCities[0] ?? "";
+                  const geo = targetCity ? matchCityGeo(targetCity) : null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-editorial text-xl font-bold text-[#1B332B]">
+                        {targetCity} · 我的真实足迹
+                      </h2>
+                      {geo && (
+                        <span className="rounded-full bg-[#E0F1E8] px-2.5 py-0.5 text-[11px] font-semibold text-[#1F5E4D]">
+                          已点亮 {geo.provinceName}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="space-y-4 p-4 sm:p-5">
+                {endedJourneys
+                  .filter((j) =>
+                    selectedRealCity
+                      ? j.city === selectedRealCity
+                      : j.city === realCities[0]
+                  )
+                  .map((j) => {
+                    const checkedCount = j.stops.filter((s) => s.visited).length;
+                    return (
+                      <div
+                        key={j.id}
+                        className="space-y-3 rounded-2xl border border-[#DCE5DE] bg-white p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#52625B]">
+                            {j.date} · 已点亮 {checkedCount}/{j.stops.length} 站
+                          </span>
+                          <Link
+                            href={`/trip/${j.id}`}
+                            className="text-xs font-semibold text-[#2E7D6F] hover:underline"
+                          >
+                            回看行程 →
+                          </Link>
+                        </div>
+
+                        {j.stops.length > 0 ? (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {j.stops.map((st) => {
+                              const isBusy =
+                                togglingRealStop === `${j.id}::${st.key}`;
+                              return (
+                                <div
+                                  key={st.key}
+                                  className={`rounded-xl border p-3 transition ${
+                                    st.visited
+                                      ? "border-[#9EC7B7] bg-[#F2FAF6]"
+                                      : "border-[#E5E0D5] bg-[#FAF9F5]"
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-xs font-semibold text-[#21362E]">
+                                        D{st.day} · {st.name}
+                                      </p>
+                                      {st.note && (
+                                        <p className="mt-0.5 text-[11px] text-[#66736C]">
+                                          {st.note}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        void toggleRealJourneyStop(j, st.key)
+                                      }
+                                      className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                                        st.visited
+                                          ? "bg-[#244D43] text-white"
+                                          : "border border-[#2E7D6F] bg-white text-[#2E7D6F] hover:bg-[#EAF4F0]"
+                                      }`}
+                                    >
+                                      {st.visited ? "已点亮 ✓" : "补点亮"}
+                                    </button>
+                                  </div>
+                                  <div className="mt-2">
+                                    <StopAlbum
+                                      trip={j.id}
+                                      stop={st.key}
+                                      initial={st.photos}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[#6B7771]">
+                            该趟行程已归档并点亮对应省份。
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
             </motion.section>
           ) : (
             <motion.section
@@ -3553,14 +3602,7 @@ export function FootprintAtlas({
                             onClick={() => {
                               const targetCity = item.realCityName!;
                               setDigestModal(null);
-                              setView("china");
-                              setSelectedRealCity(targetCity);
-                              window.setTimeout(() => {
-                                realCityCardRef.current?.scrollIntoView({
-                                  behavior: "smooth",
-                                  block: "center",
-                                });
-                              }, 120);
+                              openRealCity(targetCity);
                             }}
                             className="inline-flex cursor-pointer items-center gap-0.5 pt-0.5 text-[10.5px] font-semibold text-[#245F50] hover:underline"
                           >

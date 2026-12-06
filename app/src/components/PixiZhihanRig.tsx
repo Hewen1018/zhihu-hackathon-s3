@@ -1,8 +1,23 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as PIXI from "pixi.js";
 import type { FoxMood } from "@/lib/types";
+
+function getFallbackPoseSrc(mood: FoxMood): string {
+  switch (mood) {
+    case "privacy":
+      return "/mascot/v7-poses/02_privacy.png";
+    case "thinking":
+      return "/mascot/v7-poses/03_thinking.png";
+    case "present":
+      return "/mascot/v7-poses/04_happy.png";
+    case "care":
+      return "/mascot/v7-poses/05_care.png";
+    default:
+      return "/mascot/v7-poses/01_welcome.png";
+  }
+}
 
 interface PartMeta {
   file: string;
@@ -125,6 +140,7 @@ export function PixiZhihanRig({
   size = 172,
 }: PixiZhihanRigProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const [rigReady, setRigReady] = useState(false);
 
   const propsRef = useRef({
     mood,
@@ -154,38 +170,41 @@ export function PixiZhihanRig({
     let destroyed = false;
     let app: PIXI.Application | null = null;
 
+    setRigReady(false);
+
     async function boot() {
-      const [metaRes, posesRes] = await Promise.all([
-        fetch("/mascot/v7-rig/rig_meta.json"),
-        fetch("/mascot/v7-poses/poses_rig_meta.json?v4"),
-      ]);
-      if (!metaRes.ok || destroyed) return;
-      const meta = (await metaRes.json()) as RigMeta;
-      const posesMeta = posesRes.ok
-        ? ((await posesRes.json()) as PosesRigMeta)
-        : null;
+      try {
+        const [metaRes, posesRes] = await Promise.all([
+          fetch("/mascot/v7-rig/rig_meta.json"),
+          fetch("/mascot/v7-poses/poses_rig_meta.json?v4"),
+        ]);
+        if (!metaRes.ok || destroyed) return;
+        const meta = (await metaRes.json()) as RigMeta;
+        const posesMeta = posesRes.ok
+          ? ((await posesRes.json()) as PosesRigMeta)
+          : null;
 
-      const pixiApp = new PIXI.Application();
-      await pixiApp.init({
-        width: size,
-        height: size,
-        backgroundAlpha: 0,
-        antialias: true,
-        resolution: Math.min(2, window.devicePixelRatio || 1),
-        autoDensity: true,
-      });
+        const pixiApp = new PIXI.Application();
+        await pixiApp.init({
+          width: size,
+          height: size,
+          backgroundAlpha: 0,
+          antialias: true,
+          resolution: Math.min(2, window.devicePixelRatio || 1),
+          autoDensity: true,
+        });
 
-      if (destroyed) {
-        pixiApp.destroy(true);
-        return;
-      }
+        if (destroyed) {
+          pixiApp.destroy(true);
+          return;
+        }
 
-      app = pixiApp;
-      host!.innerHTML = "";
-      pixiApp.canvas.style.width = `${size}px`;
-      pixiApp.canvas.style.height = `${size}px`;
-      pixiApp.canvas.style.display = "block";
-      host!.appendChild(pixiApp.canvas);
+        app = pixiApp;
+        host!.innerHTML = "";
+        pixiApp.canvas.style.width = `${size}px`;
+        pixiApp.canvas.style.height = `${size}px`;
+        pixiApp.canvas.style.display = "block";
+        host!.appendChild(pixiApp.canvas);
 
       // 并行预加载：11 层待机原画 + 5 套动作全部独立部件透明纹理
       const idleTextures: Record<string, PIXI.Texture> = {};
@@ -1693,6 +1712,13 @@ export function PixiZhihanRig({
 
         root.scale.set(scale, scale);
       });
+
+      if (!destroyed) {
+        setRigReady(true);
+      }
+      } catch {
+        // WebGL 或弱网加载失败时保留透明高清立绘兜底，确保手机端绝不空白消失
+      }
     }
 
     void boot();
@@ -1708,9 +1734,25 @@ export function PixiZhihanRig({
 
   return (
     <div
-      ref={hostRef}
       style={{ width: size, height: size }}
-      className="select-none"
-    />
+      className="relative select-none"
+    >
+      <img
+        src={getFallbackPoseSrc(mood)}
+        alt="知伴小雪狐"
+        draggable={false}
+        style={{ width: size, height: size }}
+        className={`pointer-events-none absolute inset-0 object-contain transition-opacity duration-200 ${
+          rigReady ? "opacity-0" : "opacity-100"
+        }`}
+      />
+      <div
+        ref={hostRef}
+        style={{ width: size, height: size }}
+        className={`absolute inset-0 transition-opacity duration-200 ${
+          rigReady ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </div>
   );
 }

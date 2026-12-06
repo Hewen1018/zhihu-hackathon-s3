@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BedDouble,
+  Camera,
   Car,
   Check,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardCheck,
   Clock,
   Compass,
@@ -122,6 +125,53 @@ const XIXI_COORDS: Array<[number, number]> = [
   [120.079, 30.258],
   [120.06, 30.26],
 ];
+
+const QIANTANG_RIVER_COORDS: Array<[number, number]> = [
+  [120.115, 30.185],
+  [120.145, 30.205],
+  [120.176, 30.224],
+  [120.208, 30.246],
+  [120.236, 30.265],
+];
+
+function approxSegmentKm(
+  aLon: number,
+  aLat: number,
+  bLon: number,
+  bLat: number
+): number | null {
+  if (
+    !Number.isFinite(aLon) ||
+    !Number.isFinite(aLat) ||
+    !Number.isFinite(bLon) ||
+    !Number.isFinite(bLat)
+  ) {
+    return null;
+  }
+  const cosLat = Math.cos((((aLat + bLat) / 2) * Math.PI) / 180);
+  const dx = (bLon - aLon) * 111.32 * cosLat;
+  const dy = (bLat - aLat) * 110.57;
+  const km = Math.hypot(dx, dy);
+  return km >= 0.15 ? Number(km.toFixed(1)) : null;
+}
+
+function segmentMidpoint(
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): { x: number; y: number; dist: number } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  const curve = dist < 1 ? 0 : Math.min(26, dist * 0.16);
+  const cx = (a.x + b.x) / 2 - (dist > 0 ? (dy / dist) * curve : 0);
+  const cy = (a.y + b.y) / 2 + (dist > 0 ? (dx / dist) * curve : 0);
+  // Quadratic Bezier midpoint at t = 0.5
+  return {
+    x: Number((0.25 * a.x + 0.5 * cx + 0.25 * b.x).toFixed(1)),
+    y: Number((0.25 * a.y + 0.5 * cy + 0.25 * b.y).toFixed(1)),
+    dist,
+  };
+}
 
 function smoothClosed(pts: Array<{ x: number; y: number }>): string {
   if (pts.length < 3) return "";
@@ -296,6 +346,8 @@ export function InteractivePlanMap({
   );
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [showChecklistDrawer, setShowChecklistDrawer] = useState<boolean>(false);
+  const [rightTab, setRightTab] = useState<"guide" | "photo">("guide");
+  const [showStationPrep, setShowStationPrep] = useState<boolean>(false);
 
   const visitedSet = useMemo(
     () => new Set(trip.myVisitedStopKeys ?? []),
@@ -598,6 +650,23 @@ export function InteractivePlanMap({
     visibleStations.length > 0
       ? Math.round((visibleLitCount / visibleStations.length) * 100)
       : 0;
+
+  const dayTelemetry = useMemo(() => {
+    let sightCnt = 0;
+    let mealCnt = 0;
+    let restCnt = 0;
+    let totalWalkMin = 0;
+    for (const st of visibleStations) {
+      if (st.stop.category === "meal") mealCnt += 1;
+      else if (st.stop.category === "rest") restCnt += 1;
+      else sightCnt += 1;
+      if (typeof st.stop.walkMinutes === "number" && st.stop.walkMinutes > 0) {
+        totalWalkMin += st.stop.walkMinutes;
+      }
+    }
+    const nextUnlit = visibleStations.find((st) => !visitedSet.has(st.key)) ?? null;
+    return { sightCnt, mealCnt, restCnt, totalWalkMin, nextUnlit };
+  }, [visibleStations, visitedSet]);
 
   return (
     <section
@@ -970,6 +1039,17 @@ export function InteractivePlanMap({
                   </>
                 )}
 
+                {/* 钱塘江淡蓝水彩边带（当视野覆盖东南江岸时轻柔露出） */}
+                <path
+                  d={smoothOpen(QIANTANG_RIVER_COORDS.map(([lo, la]) => hzProjection(lo, la)))}
+                  fill="none"
+                  stroke="#C4DFE5"
+                  strokeWidth="26"
+                  strokeLinecap="round"
+                  strokeOpacity="0.58"
+                  className="pointer-events-none"
+                />
+
                 {/* 西湖水体 + 白堤 / 苏堤 / 小瀛洲 */}
                 <path
                   d={smoothClosed(WEST_LAKE_COORDS.map(([lo, la]) => hzProjection(lo, la)))}
@@ -1094,27 +1174,53 @@ export function InteractivePlanMap({
                 })}
               </>
             ) : (
-              /* 非杭州任意城市：手绘感旅行路线底图（不编造假坐标） */
+              /* 非杭州任意城市：丰富水彩手账底图（与杭州同等质感，带柔和云山、水系与坐标网格） */
               <>
-                <rect x="0" y="0" width={svgW} height={svgH} fill="#F3F0E6" />
+                <rect x="0" y="0" width={svgW} height={svgH} fill="#F4F0E6" />
+                <circle cx="110" cy="85" r="165" fill="url(#wc-sage-wash)" className="pointer-events-none" />
+                <circle cx="620" cy="305" r="175" fill="url(#wc-sage-wash)" className="pointer-events-none" />
+                <circle cx="585" cy="75" r="140" fill="url(#wc-peach-wash)" className="pointer-events-none" />
                 <path
-                  d={`M0,295 Q180,235 360,285 T720,255 L720,${svgH} L0,${svgH} Z`}
-                  fill="#E4EBDF"
-                  fillOpacity="0.85"
+                  d={`M0,295 Q175,230 360,282 T720,250 L720,${svgH} L0,${svgH} Z`}
+                  fill="#DFE9DB"
+                  fillOpacity="0.82"
                 />
                 <path
-                  d={`M0,120 Q220,75 430,130 T720,95 L720,0 L0,0 Z`}
-                  fill="#E9EFE5"
-                  fillOpacity="0.7"
+                  d="M0,122 Q210,72 425,128 T720,92 L720,0 L0,0 Z"
+                  fill="#E8EFE3"
+                  fillOpacity="0.72"
                 />
+                {/* 柔和水彩河湾装饰带 */}
+                <path
+                  d="M-20,330 Q180,275 370,322 T740,292"
+                  fill="none"
+                  stroke="#C5DFE5"
+                  strokeWidth="16"
+                  strokeLinecap="round"
+                  strokeOpacity="0.62"
+                  className="pointer-events-none"
+                />
+                <path
+                  d="M-20,330 Q180,275 370,322 T740,292"
+                  fill="none"
+                  stroke="#EAF6F8"
+                  strokeWidth="2.2"
+                  strokeDasharray="10 14"
+                  strokeLinecap="round"
+                  strokeOpacity="0.85"
+                  className="pointer-events-none"
+                />
+                <rect x="0" y="0" width={svgW} height={svgH} fill="url(#wc-journal-grid)" className="pointer-events-none" />
+                <rect x="0" y="0" width={svgW} height={svgH} fill="url(#wc-paper-dots)" className="pointer-events-none" />
                 <text
                   x={svgW - 22}
-                  y={32}
+                  y={30}
                   textAnchor="end"
                   fontSize="11"
-                  fill="#6E7C73"
+                  fontWeight="600"
+                  fill="#5C7066"
                 >
-                  {trip.city} · 顺序路线示意
+                  {trip.city} · {hasRealGeo ? "主城方位路线" : "随行顺序路线"}
                 </text>
               </>
             )}
@@ -1134,7 +1240,7 @@ export function InteractivePlanMap({
               />
             )}
 
-            {/* 逐段路线连线：已点亮走过的段变为实线 */}
+            {/* 逐段路线连线：已点亮走过的段变为实线，长段中点附轻量里程/步行时长徽章 */}
             {visibleStations.map((st, idx) => {
               if (idx === 0) return null;
               const prev = visibleStations[idx - 1];
@@ -1143,17 +1249,58 @@ export function InteractivePlanMap({
               const b = stationPositions[st.key];
               const litSeg = visitedSet.has(prev.key) && visitedSet.has(st.key);
               const partialLit = visitedSet.has(prev.key) || visitedSet.has(st.key);
+              const mid = segmentMidpoint(a, b);
+              const km = approxSegmentKm(prev.lon, prev.lat, st.lon, st.lat);
+              const segLabel =
+                km !== null
+                  ? `${km}km`
+                  : typeof st.stop.walkMinutes === "number" && st.stop.walkMinutes > 0
+                    ? `约${st.stop.walkMinutes}分`
+                    : null;
+              const showSegBadge =
+                Boolean(segLabel) &&
+                mid.dist >= 104 &&
+                mid.x > 46 &&
+                mid.x < svgW - 46 &&
+                mid.y > 52 &&
+                mid.y < svgH - 30;
               return (
-                <path
-                  key={`seg-${prev.key}-${st.key}`}
-                  d={segmentCurve(a, b)}
-                  fill="none"
-                  stroke={litSeg ? "#286A59" : partialLit ? "#C38D52" : "#92A59C"}
-                  strokeWidth={litSeg ? 3.8 : 2.5}
-                  strokeDasharray={litSeg ? undefined : "6 6"}
-                  strokeLinecap="round"
-                  strokeOpacity={litSeg ? 0.92 : 0.78}
-                />
+                <g key={`seg-${prev.key}-${st.key}`} className="pointer-events-none">
+                  <path
+                    d={segmentCurve(a, b)}
+                    fill="none"
+                    stroke={litSeg ? "#286A59" : partialLit ? "#C38D52" : "#92A59C"}
+                    strokeWidth={litSeg ? 3.8 : 2.5}
+                    strokeDasharray={litSeg ? undefined : "6 6"}
+                    strokeLinecap="round"
+                    strokeOpacity={litSeg ? 0.92 : 0.78}
+                  />
+                  {showSegBadge && segLabel && (
+                    <g transform={`translate(${mid.x}, ${mid.y})`}>
+                      <rect
+                        x="-20"
+                        y="-8.5"
+                        width="40"
+                        height="17"
+                        rx="8.5"
+                        fill="#FFFDF8"
+                        fillOpacity="0.92"
+                        stroke={litSeg ? "#8FC0B0" : "#D4CFC2"}
+                        strokeWidth="0.9"
+                      />
+                      <text
+                        x="0"
+                        y="3.3"
+                        textAnchor="middle"
+                        fontSize="8.8"
+                        fontWeight="600"
+                        fill={litSeg ? "#1F5D4E" : "#626E68"}
+                      >
+                        {segLabel}
+                      </text>
+                    </g>
+                  )}
+                </g>
               );
             })}
 
@@ -1249,17 +1396,41 @@ export function InteractivePlanMap({
                     />
                   )}
 
-                  {/* 当前选中外圈 */}
+                  {/* 当前选中动态脉冲外圈 */}
                   {isSelected && (
-                    <circle
-                      cx={pos.x}
-                      cy={pos.y}
-                      r="18"
-                      fill="none"
-                      stroke={isLit ? accent : "#24342E"}
-                      strokeWidth="2.2"
-                      strokeOpacity="0.85"
-                    />
+                    <>
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r="18"
+                        fill="none"
+                        stroke={isLit ? accent : "#244D43"}
+                        strokeWidth="2.2"
+                        strokeOpacity="0.85"
+                      />
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r="18"
+                        fill="none"
+                        stroke={accent}
+                        strokeWidth="1.8"
+                        strokeOpacity="0.55"
+                      >
+                        <animate
+                          attributeName="r"
+                          values="17;28"
+                          dur="2.2s"
+                          repeatCount="indefinite"
+                        />
+                        <animate
+                          attributeName="stroke-opacity"
+                          values="0.6;0"
+                          dur="2.2s"
+                          repeatCount="indefinite"
+                        />
+                      </circle>
+                    </>
                   )}
 
                   {/* 主圆点 */}
@@ -1351,6 +1522,49 @@ export function InteractivePlanMap({
             </g>
           </g>
         </svg>
+
+        {/* 当日路线概览与一键定位条（丰富地图信息层，不增加长文字负担） */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4DDD0] bg-[#FAF8F2] px-3.5 py-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 text-[#4B5A53]">
+            {dayTelemetry.sightCnt > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-[#245A4B] ring-1 ring-[#DCE4DF]">
+                景点 {dayTelemetry.sightCnt}
+              </span>
+            )}
+            {dayTelemetry.mealCnt > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-[#B04C2E] ring-1 ring-[#EED8CC]">
+                美食 {dayTelemetry.mealCnt}
+              </span>
+            )}
+            {dayTelemetry.restCnt > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-[#6C5E44] ring-1 ring-[#E4DEC9]">
+                歇脚 {dayTelemetry.restCnt}
+              </span>
+            )}
+            {dayTelemetry.totalWalkMin > 0 && (
+              <span className="inline-flex items-center gap-1 text-[#5A6861]">
+                <Footprints size={11} className="text-[#2E7D6F]" />
+                步行约 {dayTelemetry.totalWalkMin} 分
+              </span>
+            )}
+          </div>
+
+          {dayTelemetry.nextUnlit ? (
+            <button
+              type="button"
+              onClick={() => setSelectedKey(dayTelemetry.nextUnlit!.key)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#EAF4EF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E5648] transition hover:bg-[#DCECE4]"
+            >
+              <Sparkles size={11} />
+              去下一未亮：{dayTelemetry.nextUnlit.shortName} →
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#E5F2EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E5648]">
+              <Check size={11} />
+              本页站点已全亮
+            </span>
+          )}
+        </div>
 
         {/* 底部横向站点快选条（手机端单手点选更顺手） */}
         <div className="flex gap-1.5 overflow-x-auto border-t border-[#E4DDD0] bg-[#F8F5EE] px-3.5 py-2.5">
@@ -1499,182 +1713,225 @@ export function InteractivePlanMap({
           </div>
 
           <div className="space-y-4 p-4 sm:p-5">
-
-          {/* 知伴一句轻陪伴提醒 */}
-          <div className="flex items-center gap-3 rounded-2xl border border-[#E7E1D2] bg-[#FAF6EC] px-3.5 py-2.5">
-            <img
-              src="/mascot/v7-poses/01_welcome.png"
-              alt="知伴"
-              className="h-9 w-9 shrink-0 rounded-full border border-[#DFD6C2] bg-white object-cover"
-            />
-            <div className="min-w-0 flex-1 text-xs leading-relaxed text-[#3E463F]">
-              <span className="mr-1.5 font-semibold text-[#286A59]">知伴提醒</span>
-              {currentGuide.foxWhisper}
+            {/* 右侧独立双栏切换：「玩法建议」与「随手拍手账」分屏收纳，互不挤占 */}
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E5DEC9] bg-[#F5F1E7] p-1">
+              <button
+                type="button"
+                onClick={() => setRightTab("guide")}
+                className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+                  rightTab === "guide"
+                    ? "bg-white text-[#1D352D] shadow-xs"
+                    : "text-[#5C6862] hover:text-[#1D352D]"
+                }`}
+              >
+                <Compass size={14} className={rightTab === "guide" ? "text-[#244D43]" : ""} />
+                玩法建议
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("photo")}
+                className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+                  rightTab === "photo"
+                    ? "bg-white text-[#1D352D] shadow-xs"
+                    : "text-[#5C6862] hover:text-[#1D352D]"
+                }`}
+              >
+                <Camera size={14} className={rightTab === "photo" ? "text-[#C85A3D]" : ""} />
+                随手拍手账
+              </button>
             </div>
-          </div>
 
-          {/* 门票 / 预约 / 步行 / 花费速览（手机端更紧凑不碎裂） */}
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span
-              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 leading-snug font-medium ${
-                currentGuide.needsReservation
-                  ? "border border-[#EFCAB8] bg-[#FDF1EA] text-[#9E4225]"
-                  : "border border-[#DCE3DA] bg-[#F5F7F3] text-[#3F5148]"
-              }`}
-            >
-              <Ticket size={12} className="shrink-0" />
-              <span>{currentGuide.ticketSummary}</span>
-            </span>
-            {typeof currentStation.stop.walkMinutes === "number" && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#DCE3DA] bg-[#F5F7F3] px-2.5 py-1.5 text-[#3F5148]">
-                <Footprints size={12} />
-                步行约 {currentStation.stop.walkMinutes} 分钟
-              </span>
-            )}
-            <a
-              href={buildAmapUrl(trip.city, currentStation.shortName)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C9DDD4] bg-[#EEF7F4] px-2.5 py-1.5 font-medium text-[#236153] hover:bg-[#E1F0EA]"
-            >
-              <Navigation size={11} />
-              高德查导航
-            </a>
-          </div>
+            {rightTab === "guide" ? (
+              <div className="space-y-3.5">
+                {/* 知伴一句轻陪伴提醒 */}
+                <div className="flex items-center gap-3 rounded-2xl border border-[#E7E1D2] bg-[#FAF6EC] px-3.5 py-2.5">
+                  <img
+                    src="/mascot/v7-poses/01_welcome.png"
+                    alt="知伴"
+                    className="h-9 w-9 shrink-0 rounded-full border border-[#DFD6C2] bg-white object-cover"
+                  />
+                  <div className="min-w-0 flex-1 text-xs leading-relaxed text-[#3E463F]">
+                    <span className="mr-1.5 font-semibold text-[#286A59]">知伴提醒</span>
+                    {currentGuide.foxWhisper}
+                  </div>
+                </div>
 
-          {/* 若已订好杭州酒店，附从酒店出发的交通对比 */}
-          {stayAnchor && currentTransit && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E6D7BD] bg-[#FBF6EB] px-3.5 py-2.5 text-[11px] text-[#554938]">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#6E4610]">
-                <BedDouble size={13} />
-                从「{stayAnchor.shortLabel}」出发 · 约 {currentTransit.roadKm} km
-                {currentTransit.isNearby && (
-                  <span className="rounded-full bg-[#E5F3EB] px-1.5 py-0 text-[10px] font-medium text-[#1F624D]">
-                    酒店附近
-                  </span>
-                )}
-              </span>
-              <div className="flex flex-wrap gap-3">
-                <span className="inline-flex items-center gap-1">
-                  <Footprints size={11} />
-                  步行 {currentTransit.options.walk.minutes}分 ¥0
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <TrainFront size={11} />
-                  地铁 {currentTransit.options.metro.minutes}分 ¥
-                  {currentTransit.options.metro.fareMin}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Car size={11} />
-                  打车 {currentTransit.options.taxi.minutes}分 ¥
-                  {currentTransit.options.taxi.fareMin}–¥
-                  {currentTransit.options.taxi.fareMax}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* 拍美食/景点 · 自动生成手账卡 + 随手写一句话（置顶便于首屏一眼发现） */}
-          <JournalCardMaker
-            scopeKey={`${trip.id}:${currentStation.key}`}
-            city={trip.city}
-            placeName={currentStation.shortName}
-            category={currentStation.stop.category}
-            dateLabel={trip.startDate || undefined}
-            onSaved={() => {
-              if (!currentLit) {
-                void onToggleStop(currentStation.key);
-              }
-            }}
-          />
-
-          {/* 怎么逛 & 好玩的建议（自动去重，避免重复子弹项） */}
-          <div className="space-y-1.5 rounded-2xl bg-[#F6F4EC] p-3.5">
-            <p className="text-xs font-bold text-[#25362F]">这一站怎么玩 / 建议</p>
-            <ul className="space-y-1 text-xs leading-relaxed text-[#46534C]">
-              {currentGuide.highlights
-                .filter(
-                  (tip) =>
-                    !currentStation.stop.zhihuTip ||
-                    tip.trim() !== currentStation.stop.zhihuTip.trim()
-                )
-                .map((tip, i) => (
-                  <li key={`hl-${i}`}>• {tip}</li>
-                ))}
-              {currentStation.stop.zhihuTip && (
-                <li className="text-[#2E6254]">
-                  • {currentStation.stop.zhihuTip}
-                  {currentStation.stop.sourceUrl && (
-                    <a
-                      href={currentStation.stop.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-1.5 inline-flex items-center gap-0.5 underline"
-                    >
-                      参考来源
-                      <ExternalLink size={10} />
-                    </a>
-                  )}
-                </li>
-              )}
-            </ul>
-          </div>
-
-          {/* 这一站要准备什么（可勾选防漏清单） */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-[#25362F]">
-                出发前要准备什么（可勾选防漏）
-              </p>
-              <span className="text-[11px] text-[#6A756E]">
-                {
-                  currentGuide.prepItems.filter((it) =>
-                    prepSet.has(`${currentStation.key}::${it.id}`)
-                  ).length
-                }
-                /{currentGuide.prepItems.length} 已备好
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {currentGuide.prepItems.map((item) => {
-                const prepKey = `${currentStation.key}::${item.id}`;
-                const checked = prepSet.has(prepKey);
-                return (
-                  <button
-                    key={prepKey}
-                    type="button"
-                    disabled={busyKey === prepKey}
-                    onClick={() => void onTogglePrep(prepKey)}
-                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs transition ${
-                      checked
-                        ? "border-[#CFE0D5] bg-[#EFF7F2] text-[#6B7A72] line-through"
-                        : "border-[#E5DFD3] bg-white text-[#242B28] hover:border-[#C2BDB0]"
+                {/* 门票 / 预约 / 步行 / 导航速览 */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 leading-snug font-medium ${
+                      currentGuide.needsReservation
+                        ? "border border-[#EFCAB8] bg-[#FDF1EA] text-[#9E4225]"
+                        : "border border-[#DCE3DA] bg-[#F5F7F3] text-[#3F5148]"
                     }`}
                   >
-                    {checked ? (
-                      <CheckSquare className="h-4 w-4 shrink-0 text-[#2E7D6F]" />
-                    ) : (
-                      <Square className="h-4 w-4 shrink-0 text-[#9B9588]" />
-                    )}
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium no-underline ${
-                        item.tag === "门票/预约"
-                          ? "bg-[#FBECE3] text-[#A8472A]"
-                          : item.tag === "随身物品"
-                            ? "bg-[#E8F3EE] text-[#225C4D]"
-                            : "bg-[#EFECE3] text-[#5B584E]"
-                      }`}
-                    >
-                      {item.tag}
+                    <Ticket size={12} className="shrink-0" />
+                    <span>{currentGuide.ticketSummary}</span>
+                  </span>
+                  {typeof currentStation.stop.walkMinutes === "number" && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#DCE3DA] bg-[#F5F7F3] px-2.5 py-1.5 text-[#3F5148]">
+                      <Footprints size={12} />
+                      步行约 {currentStation.stop.walkMinutes} 分钟
                     </span>
-                    <span className="min-w-0 flex-1">{item.text}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                  )}
+                  <a
+                    href={buildAmapUrl(trip.city, currentStation.shortName)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C9DDD4] bg-[#EEF7F4] px-2.5 py-1.5 font-medium text-[#236153] hover:bg-[#E1F0EA]"
+                  >
+                    <Navigation size={11} />
+                    高德查导航
+                  </a>
+                </div>
 
-          {/* 上一站 / 下一站 */}
+                {/* 若已订好酒店，附从酒店出发的交通对比 */}
+                {stayAnchor && currentTransit && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E6D7BD] bg-[#FBF6EB] px-3.5 py-2.5 text-[11px] text-[#554938]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#6E4610]">
+                      <BedDouble size={13} />
+                      从「{stayAnchor.shortLabel}」出发 · 约 {currentTransit.roadKm} km
+                      {currentTransit.isNearby && (
+                        <span className="rounded-full bg-[#E5F3EB] px-1.5 py-0 text-[10px] font-medium text-[#1F624D]">
+                          酒店附近
+                        </span>
+                      )}
+                    </span>
+                    <div className="flex flex-wrap gap-3">
+                      <span className="inline-flex items-center gap-1">
+                        <Footprints size={11} />
+                        步行 {currentTransit.options.walk.minutes}分 ¥0
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <TrainFront size={11} />
+                        地铁 {currentTransit.options.metro.minutes}分 ¥
+                        {currentTransit.options.metro.fareMin}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Car size={11} />
+                        打车 {currentTransit.options.taxi.minutes}分 ¥
+                        {currentTransit.options.taxi.fareMin}–¥
+                        {currentTransit.options.taxi.fareMax}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* 怎么逛 & 好玩的建议 */}
+                <div className="space-y-1.5 rounded-2xl bg-[#F6F4EC] p-3.5">
+                  <p className="text-xs font-bold text-[#25362F]">这一站怎么玩 / 建议</p>
+                  <ul className="space-y-1 text-xs leading-relaxed text-[#46534C]">
+                    {currentGuide.highlights
+                      .filter(
+                        (tip) =>
+                          !currentStation.stop.zhihuTip ||
+                          tip.trim() !== currentStation.stop.zhihuTip.trim()
+                      )
+                      .map((tip, i) => (
+                        <li key={`hl-${i}`}>• {tip}</li>
+                      ))}
+                    {currentStation.stop.zhihuTip && (
+                      <li className="text-[#2E6254]">
+                        • {currentStation.stop.zhihuTip}
+                        {currentStation.stop.sourceUrl && (
+                          <a
+                            href={currentStation.stop.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-1.5 inline-flex items-center gap-0.5 underline"
+                          >
+                            参考来源
+                            <ExternalLink size={10} />
+                          </a>
+                        )}
+                      </li>
+                    )}
+                  </ul>
+                </div>
+
+                {/* 本站防漏准备（默认折叠，一键展开，保持右侧轻盈不过长） */}
+                <div className="rounded-2xl border border-[#E6DFD2] bg-[#FAF8F3]">
+                  <button
+                    type="button"
+                    onClick={() => setShowStationPrep((v) => !v)}
+                    className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-semibold text-[#2E4038] hover:text-[#1A352D]"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <ClipboardCheck size={13} className="text-[#2E7D6F]" />
+                      本站准备清单
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#5A6861] ring-1 ring-[#E2DACB]">
+                        {
+                          currentGuide.prepItems.filter((it) =>
+                            prepSet.has(`${currentStation.key}::${it.id}`)
+                          ).length
+                        }
+                        /{currentGuide.prepItems.length}
+                      </span>
+                    </span>
+                    {showStationPrep ? (
+                      <ChevronUp size={14} className="text-[#6B7670]" />
+                    ) : (
+                      <ChevronDown size={14} className="text-[#6B7670]" />
+                    )}
+                  </button>
+                  {showStationPrep && (
+                    <div className="space-y-1.5 border-t border-[#EAE2D4] px-3 py-2.5">
+                      {currentGuide.prepItems.map((item) => {
+                        const prepKey = `${currentStation.key}::${item.id}`;
+                        const checked = prepSet.has(prepKey);
+                        return (
+                          <button
+                            key={prepKey}
+                            type="button"
+                            disabled={busyKey === prepKey}
+                            onClick={() => void onTogglePrep(prepKey)}
+                            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs transition ${
+                              checked
+                                ? "border-[#CFE0D5] bg-[#EFF7F2] text-[#6B7A72] line-through"
+                                : "border-[#E5DFD3] bg-white text-[#242B28] hover:border-[#C2BDB0]"
+                            }`}
+                          >
+                            {checked ? (
+                              <CheckSquare className="h-4 w-4 shrink-0 text-[#2E7D6F]" />
+                            ) : (
+                              <Square className="h-4 w-4 shrink-0 text-[#9B9588]" />
+                            )}
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium no-underline ${
+                                item.tag === "门票/预约"
+                                  ? "bg-[#FBECE3] text-[#A8472A]"
+                                  : item.tag === "随身物品"
+                                    ? "bg-[#E8F3EE] text-[#225C4D]"
+                                    : "bg-[#EFECE3] text-[#5B584E]"
+                              }`}
+                            >
+                              {item.tag}
+                            </span>
+                            <span className="min-w-0 flex-1">{item.text}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* 独立的「随手拍手账」界面 */
+              <JournalCardMaker
+                scopeKey={`${trip.id}:${currentStation.key}`}
+                city={trip.city}
+                placeName={currentStation.shortName}
+                category={currentStation.stop.category}
+                dateLabel={trip.startDate || undefined}
+                onSaved={() => {
+                  if (!currentLit) {
+                    void onToggleStop(currentStation.key);
+                  }
+                }}
+              />
+            )}
+
+            {/* 上一站 / 下一站 */}
           <div className="flex items-center justify-between border-t border-[#ECE6DA] pt-3 text-xs">
             <button
               type="button"

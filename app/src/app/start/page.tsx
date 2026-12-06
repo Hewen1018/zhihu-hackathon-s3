@@ -9,12 +9,10 @@ import {
   ChevronDown,
   ChevronUp,
   KeyRound,
-  MapPin,
   Play,
-  ShieldCheck,
-  Star,
   UserPlus,
 } from "lucide-react";
+import { AboutSyncTripButton } from "@/components/AboutSyncTripButton";
 import { useFoxCompanion } from "@/components/FoxCompanionProvider";
 import { HotelSearchPicker } from "@/components/HotelSearchPicker";
 import { TravelLoadingBanner } from "@/components/TravelLoadingBanner";
@@ -64,32 +62,10 @@ const QUICK_DESTINATIONS = [
   },
 ] as const;
 
-const COMPANION_STEPS = [
-  {
-    num: "01",
-    title: "私下说真话",
-    desc: "每人独立填写预算上限、步行承受度与忌口，彼此不公开原始数字。",
-    img: "/mascot/v7-poses/02_privacy.png",
-  },
-  {
-    num: "02",
-    title: "排好路线与酒店",
-    desc: "按住宿片区串联就近餐厅与地铁/打车费，生成兼顾差异的备选方案。",
-    img: "/mascot/v7-poses/03_thinking.png",
-  },
-  {
-    num: "03",
-    title: "路上不扫兴",
-    desc: "到站点亮行程地图与准备清单；遇下雨或走累时，平滑商量改期。",
-    img: "/mascot/v7-poses/05_care.png",
-  },
-] as const;
-
 interface PreviewPost {
   id: string;
   city: string;
   placeName: string;
-  rating: number | null;
   content: string;
   authorName: string;
   photo: string | null;
@@ -103,7 +79,6 @@ const INITIAL_PREVIEW_POSTS: PreviewPost[] = SEED_COMMUNITY_POSTS.slice(
   id: p.id,
   city: p.city,
   placeName: p.placeName,
-  rating: p.rating,
   content: p.content,
   authorName: p.authorName,
   photo: p.photos[0] ?? null,
@@ -185,7 +160,6 @@ export default function HomePage() {
             id: p.id,
             city: p.city,
             placeName: p.placeName,
-            rating: p.rating,
             content: p.content,
             authorName: p.authorName,
             photo: p.photos[0] ?? null,
@@ -346,132 +320,52 @@ export default function HomePage() {
   return (
     <main className="bg-watercolor-paper min-h-screen px-4 pt-24 pb-32 sm:pt-28">
       <div className="mx-auto max-w-2xl space-y-6">
-        {/* 1. 明亮水彩纸感 × 现代编辑风主横幅（上方留白给知伴顶部趴边） */}
+        {/* 1. 精简顶部横幅（上方留白给知伴顶部趴边） */}
         <section
           ref={heroRef}
-          className="relative overflow-hidden rounded-[30px] border border-[#E3DBD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#ECF5F0] p-6 text-[#1D352D] shadow-[0_12px_32px_rgba(36,77,67,0.06)] sm:p-8"
+          className="relative overflow-hidden rounded-[28px] border border-[#E3DBD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#ECF5F0] px-6 py-5 text-[#1D352D] shadow-[0_10px_28px_rgba(36,77,67,0.06)] sm:px-7 sm:py-6"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-12 h-56 w-56 rounded-full bg-[#C8E2D6]/42 blur-3xl"
+            className="pointer-events-none absolute -top-16 -right-12 h-52 w-52 rounded-full bg-[#C8E2D6]/40 blur-3xl"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-16 left-1/4 h-48 w-48 rounded-full bg-[#FADBC6]/40 blur-3xl"
+            className="pointer-events-none absolute -bottom-16 left-1/4 h-44 w-44 rounded-full bg-[#FADBC6]/38 blur-3xl"
           />
 
-          <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-md space-y-3">
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="max-w-md space-y-2.5">
               <p className="text-[11px] font-semibold tracking-[0.2em] text-[#3B6D5F] uppercase">
-                SYNCTRIP · 知伴同行手账
+                SYNCTRIP · 知伴同行
               </p>
-              <h1 className="font-editorial text-[28px] leading-[1.18] font-bold tracking-tight text-[#1B332B] sm:text-[34px]">
+              <h1 className="font-editorial text-[24px] leading-[1.2] font-bold tracking-tight text-[#1B332B] sm:text-[30px]">
                 发起一趟合拍的结伴旅行
               </h1>
-              <p className="text-xs leading-relaxed text-[#526059] sm:text-[13.5px]">
-                面向 2–5 人短途出游。每人私下填好预算、步数与忌口，知伴替你们合并路线、核算住宿与车费，到站逐个点亮并生成手账卡。
-              </p>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-medium text-[#274B40]">
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#D5DFD8] bg-white/85 px-2.5 py-1 shadow-2xs">
-                  <ShieldCheck className="h-3 w-3 text-[#2E7D6F]" />
-                  底线保密
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#D5DFD8] bg-white/85 px-2.5 py-1 shadow-2xs">
-                  <BedDouble className="h-3 w-3 text-[#B67A28]" />
-                  酒店与车费
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#D5DFD8] bg-white/85 px-2.5 py-1 shadow-2xs">
-                  <MapPin className="h-3 w-3 text-[#C26A4A]" />
-                  到站点亮
-                </span>
-              </div>
-
-              <div className="pt-1.5">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={handleStartDemo}
                   disabled={loading !== null}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#244D43] px-4.5 py-2.5 text-xs font-semibold text-[#FAF8F4] shadow-[0_6px_16px_rgba(36,77,67,0.18)] transition hover:bg-[#1B3C34] disabled:opacity-60"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#244D43] px-4 py-2 text-xs font-semibold text-[#FAF8F4] shadow-[0_6px_16px_rgba(36,77,67,0.18)] transition hover:bg-[#1B3C34] disabled:opacity-60"
                 >
                   <Play className="h-3 w-3 fill-current" />
                   {loading === "demo"
-                    ? "正在开启杭州试玩房..."
-                    : "先一个人体验？30 秒单人试玩 →"}
+                    ? "正在开启试玩房..."
+                    : "30 秒单人试玩 →"}
                 </button>
+                <AboutSyncTripButton label="关于知伴" />
               </div>
             </div>
 
-            <div className="-mt-1 flex shrink-0 justify-end sm:mt-0 sm:block">
+            <div className="hidden shrink-0 sm:block">
               <img
                 src="/mascot/v7-travel/bus_full.png"
                 alt="知伴水彩露营车插画"
-                className="pointer-events-none h-22 w-auto object-contain drop-shadow-[0_8px_16px_rgba(36,77,67,0.12)] select-none sm:h-32"
+                className="pointer-events-none h-24 w-auto object-contain drop-shadow-[0_8px_16px_rgba(36,77,67,0.12)] select-none"
               />
             </div>
-          </div>
-        </section>
-
-        {/* 2. 热门短途目的地照片选卡 */}
-        <section aria-label="快捷选择目的地" className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-1 px-1">
-            <h2 className="font-editorial text-sm font-bold text-[#1E3B33]">
-              热门短途灵感 · 点一下自动填入
-            </h2>
-            <span className="text-[11px] text-[#7A8680]">
-              全国城市均支持主城排程、飞猪实时酒店与足迹点亮
-            </span>
-          </div>
-          <div className="flex gap-3 overflow-x-auto pb-1.5">
-            {QUICK_DESTINATIONS.map((dest) => {
-              const selected = city.trim() === dest.city;
-              return (
-                <button
-                  key={dest.city}
-                  type="button"
-                  onClick={() => {
-                    setCity(dest.city);
-                    setDays(dest.days);
-                    setError(null);
-                  }}
-                  className={`group w-[154px] shrink-0 cursor-pointer overflow-hidden rounded-[22px] border bg-[#FFFDF9] p-1.5 pb-3 text-left transition ${
-                    selected
-                      ? "border-[#244D43] shadow-[0_8px_22px_rgba(36,77,67,0.14)] ring-1 ring-[#244D43]/25"
-                      : "border-[#E3DCD0] shadow-[0_3px_12px_rgba(36,77,67,0.04)] hover:border-[#BFC9C2] hover:shadow-[0_6px_16px_rgba(36,77,67,0.08)]"
-                  }`}
-                >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#EDE8DD]">
-                    <img
-                      src={dest.cover}
-                      alt={`${dest.city}风景`}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
-                    />
-                    <span
-                      className={`absolute top-2 right-2 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-xs ${
-                        selected
-                          ? "bg-[#244D43] text-white"
-                          : "bg-white/88 text-[#244138]"
-                      }`}
-                    >
-                      {dest.days}天
-                    </span>
-                  </div>
-                  <div className="mt-2 px-1.5">
-                    <div className="flex items-baseline justify-between gap-1">
-                      <span className="font-editorial text-[15px] font-bold text-[#1B332B]">
-                        {dest.city}
-                      </span>
-                      <span className="text-[10px] font-medium text-[#8B6A3A]">
-                        {dest.badge}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[10.5px] text-[#66736D]">
-                      {dest.note}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
           </div>
         </section>
 
@@ -488,31 +382,26 @@ export default function HomePage() {
           />
         )}
 
-        {/* 3. 主表单卡：发起真实多人小队 */}
+        {/* 2. 主表单卡：发起真实多人小队（放最前面，进页就能直接建队） */}
         <section
           ref={customCardRef}
           onFocusCapture={handleCustomCardInteract}
           onPointerDown={handleCustomCardInteract}
-          className="rounded-[28px] border border-[#D4DFD8] bg-[#FFFDF8] p-6 shadow-[0_8px_28px_rgba(30,64,56,0.06)] sm:p-7"
+          className="rounded-[28px] border border-[#D4DFD8] bg-[#FFFDF8] p-5 shadow-[0_8px_28px_rgba(30,64,56,0.06)] sm:p-7"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F3EE] px-3 py-1 text-[11px] font-semibold text-[#1F5447]">
-              <UserPlus className="h-3.5 w-3.5" />
-              发起真实多人小队
-            </div>
+            <h2 className="font-editorial flex items-center gap-2 text-lg font-bold text-[#1B332B] sm:text-xl">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E7F3EE] text-[#1F5447]">
+                <UserPlus className="h-3.5 w-3.5" />
+              </span>
+              建一趟新行程
+            </h2>
             <span className="text-[11px] text-[#7D8883]">
-              可发链接给朋友独立打开
+              可发链接给朋友私下填写
             </span>
           </div>
 
-          <h2 className="font-editorial mt-3 text-xl font-bold text-[#1B332B]">
-            建一趟你们的新行程
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#5C6762]">
-            定好城市、出发日期与人数即可生成邀请链接，每位朋友在自己手机或页面上私下填写。
-          </p>
-
-          <form onSubmit={handleCreateCustom} className="mt-5 space-y-4">
+          <form onSubmit={handleCreateCustom} className="mt-4 space-y-4">
             {/* 城市 & 称呼 */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -802,81 +691,76 @@ export default function HomePage() {
           </form>
         </section>
 
-        {/* 4. 单人 30 秒独立试玩卡（不剧透任何角色私密输入） */}
-        <section className="overflow-hidden rounded-[26px] border border-[#E7D8C5] bg-gradient-to-br from-[#FFF9F2] via-[#FFFDF8] to-[#F6F9F7] p-5 shadow-[0_6px_22px_rgba(140,83,50,0.06)] sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3.5">
-              <img
-                src="/mascot/v7-travel/boat_full.png"
-                alt="知伴划船水彩插画"
-                className="hidden h-18 w-20 shrink-0 object-contain sm:block"
-              />
-              <div className="space-y-1.5">
-                <span className="inline-block rounded-full border border-[#ECCDBE] bg-[#FCEEE7] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#A84A2E]">
-                  单人快速试玩 · 独立进度
-                </span>
-                <h2 className="font-editorial text-[15px] font-bold text-[#1F352E]">
-                  暂时只有你一个人？开一间杭州 3 人独立试玩房
-                </h2>
-                <p className="text-xs leading-relaxed text-[#5C6662]">
-                  每次试玩都会生成独立房间，互不干扰。进入后可切换三位朋友及陌生人视角，查看各自底线保密且能影响最终路线（这里不提前剧透任何角色的私密输入）。
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleStartDemo}
-              disabled={loading !== null}
-              className="shrink-0 cursor-pointer rounded-2xl border border-[#244D43] bg-white px-4 py-2.5 text-xs font-semibold text-[#244D43] transition hover:bg-[#244D43] hover:text-white disabled:opacity-60"
-            >
-              {loading === "demo" ? "开启试玩房..." : "开启独立试玩"}
-            </button>
+        {/* 3. 热门短途灵感（移至建队表单下方，点击自动填入并滚动回表单） */}
+        <section aria-label="快捷选择目的地" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="font-editorial text-sm font-bold text-[#1E3B33]">
+              热门短途灵感 · 点一下填入上方
+            </h2>
           </div>
-        </section>
-
-        {/* 5. 「知伴如何陪你们出行」水彩三步说明 */}
-        <section className="space-y-3">
-          <h2 className="px-1 text-xs font-semibold tracking-wide text-[#4D5C56]">
-            知伴如何陪你们出行
-          </h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {COMPANION_STEPS.map((step) => (
-              <div
-                key={step.num}
-                className="flex items-center gap-3 rounded-[22px] border border-[#E4DDD0] bg-[#FFFDF8] p-4 shadow-[0_3px_14px_rgba(30,64,56,0.03)] sm:flex-col sm:items-start sm:gap-2.5"
-              >
-                <img
-                  src={step.img}
-                  alt={step.title}
-                  className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
-                />
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] font-semibold text-[#B46243]">
-                      {step.num}
+          <div className="flex gap-3 overflow-x-auto pb-1.5">
+            {QUICK_DESTINATIONS.map((dest) => {
+              const selected = city.trim() === dest.city;
+              return (
+                <button
+                  key={dest.city}
+                  type="button"
+                  onClick={() => {
+                    setCity(dest.city);
+                    setDays(dest.days);
+                    setError(null);
+                    customCardRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  }}
+                  className={`group w-[148px] shrink-0 cursor-pointer overflow-hidden rounded-[22px] border bg-[#FFFDF9] p-1.5 pb-2.5 text-left transition ${
+                    selected
+                      ? "border-[#244D43] shadow-[0_8px_22px_rgba(36,77,67,0.14)] ring-1 ring-[#244D43]/25"
+                      : "border-[#E3DCD0] shadow-[0_3px_12px_rgba(36,77,67,0.04)] hover:border-[#BFC9C2] hover:shadow-[0_6px_16px_rgba(36,77,67,0.08)]"
+                  }`}
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#EDE8DD]">
+                    <img
+                      src={dest.cover}
+                      alt={`${dest.city}风景`}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
+                    />
+                    <span
+                      className={`absolute top-2 right-2 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-xs ${
+                        selected
+                          ? "bg-[#244D43] text-white"
+                          : "bg-white/88 text-[#244138]"
+                      }`}
+                    >
+                      {dest.days}天
                     </span>
-                    <h3 className="text-xs font-bold text-[#1E3B33]">
-                      {step.title}
-                    </h3>
                   </div>
-                  <p className="text-[11px] leading-relaxed text-[#626E69]">
-                    {step.desc}
-                  </p>
-                </div>
-              </div>
-            ))}
+                  <div className="mt-2 px-1.5">
+                    <div className="flex items-baseline justify-between gap-1">
+                      <span className="font-editorial text-[15px] font-bold text-[#1B332B]">
+                        {dest.city}
+                      </span>
+                      <span className="text-[10px] font-medium text-[#8B6A3A]">
+                        {dest.badge}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[10.5px] text-[#66736D]">
+                      {dest.note}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 
-        {/* 6. 社区精选一瞥（直达 /community） */}
+        {/* 4. 社区精选一瞥（直达 /community） */}
         <section className="rounded-[26px] border border-[#E4DDD0] bg-[#FFFDF8] p-5 shadow-[0_4px_18px_rgba(30,64,56,0.04)]">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-editorial text-base font-bold text-[#1E3B33]">社区精选一瞥</h2>
-              <p className="text-[11px] text-[#68746D]">
-                景点评分、避坑建议与旅途随记 · 支持联动知乎搜索
-              </p>
-            </div>
+            <h2 className="font-editorial text-base font-bold text-[#1E3B33]">
+              社区随记一瞥
+            </h2>
             <Link
               href="/community"
               className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EAF3EE] px-3 py-1.5 text-[11px] font-semibold text-[#1F5447] transition hover:bg-[#DCECE4]"
@@ -903,17 +787,9 @@ export default function HomePage() {
                   </div>
                 )}
                 <div className="p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-[#203D35]">
-                      {post.city} · {post.placeName}
-                    </span>
-                    {post.rating !== null && (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-[#8A661F]">
-                        <Star className="h-3 w-3 fill-[#D99B26] text-[#D99B26]" />
-                        {post.rating}.0
-                      </span>
-                    )}
-                  </div>
+                  <span className="block truncate text-xs font-semibold text-[#203D35]">
+                    {post.city} · {post.placeName}
+                  </span>
                   <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-[#5C6662]">
                     {post.content}
                   </p>

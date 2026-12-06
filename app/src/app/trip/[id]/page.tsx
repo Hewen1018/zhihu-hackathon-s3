@@ -1666,7 +1666,12 @@ export default function TripWorkspacePage() {
                           behavior: "smooth",
                           block: "center",
                         });
-                      }, 120);
+                        const firstInput =
+                          privateBoxRef.current?.querySelector<HTMLInputElement>(
+                            "input[type='number'], input"
+                          );
+                        firstInput?.focus({ preventScroll: true });
+                      }, 140);
                     }}
                     className="cursor-pointer rounded-full border border-[#C6DDD1] bg-white/90 px-2.5 py-0.5 font-medium text-[#1E5446] transition hover:bg-[#E4F2EB]"
                   >

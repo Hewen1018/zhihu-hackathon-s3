@@ -17,7 +17,6 @@ import {
   PenLine,
   Search,
   Send,
-  Star,
   Trash2,
   X,
 } from "lucide-react";
@@ -31,7 +30,6 @@ import {
   formatPostForZhihu,
   resolveCommunityPhotoUrl,
   type CommunityPostPublic,
-  type CommunityPostType,
 } from "@/lib/community";
 
 interface ZhihuItem {
@@ -60,14 +58,6 @@ const QUICK_ZHIHU_TOPICS = [
   "哈尔滨 中央大街 穿搭",
   "四川 成都 慢逛 避坑",
 ];
-
-const RATING_LABELS: Record<number, string> = {
-  1: "不太推荐",
-  2: "略低于预期",
-  3: "中规中矩",
-  4: "值得顺路",
-  5: "非常推荐",
-};
 
 const AVATAR_TONES = [
   "bg-[#E3F0EA] text-[#21594B]",
@@ -131,19 +121,17 @@ export function CommunityClient({
 
   // Filters & sorting
   const [cityFilter, setCityFilter] = useState<string>("全部");
-  const [typeFilter, setTypeFilter] = useState<"all" | CommunityPostType>("all");
-  const [sortBy, setSortBy] = useState<"latest" | "rating" | "likes">("latest");
+  const [typeFilter, setTypeFilter] = useState<"all" | "moment" | "tip">("all");
+  const [sortBy, setSortBy] = useState<"latest" | "likes">("latest");
   const [keyword, setKeyword] = useState<string>("");
   const [showAllPosts, setShowAllPosts] = useState<boolean>(false);
 
   // Composer state
   const [composerOpen, setComposerOpen] = useState(false);
-  const [postType, setPostType] = useState<CommunityPostType>("review");
+  const [postType, setPostType] = useState<"moment" | "tip">("moment");
   const [city, setCity] = useState("杭州");
   const [placeName, setPlaceName] = useState("");
   const [authorName, setAuthorName] = useState("");
-  const [rating, setRating] = useState<number | null>(5);
-  const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [content, setContent] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -164,8 +152,8 @@ export function CommunityClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
-  // Zhihu bridge panel（默认展开，让知乎真实避坑检索直接可见可用）
-  const [zhihuOpen, setZhihuOpen] = useState(true);
+  // Zhihu bridge panel（默认收起成单行入口，点「搜知乎」展开真实检索）
+  const [zhihuOpen, setZhihuOpen] = useState(false);
   const [zhihuQuery, setZhihuQuery] = useState("杭州 朋友旅游 避坑");
   const [zhihuLoading, setZhihuLoading] = useState(false);
   const [zhihuResult, setZhihuResult] = useState<ZhihuResponse | null>(null);
@@ -180,7 +168,7 @@ export function CommunityClient({
     stageAt({
       mode: "floating",
       mood: "idle",
-      text: "这里可以看大家的评分和避坑，也能随手记下旅途感受。",
+      text: "这里可以看大家的旅途随记和避坑建议。",
       speak: false,
     });
   }, [stageAt]);
@@ -190,13 +178,6 @@ export function CommunityClient({
     window.setTimeout(() => {
       setToast((cur) => (cur === msg ? null : cur));
     }, 2800);
-  }
-
-  function handleSelectType(next: CommunityPostType) {
-    setPostType(next);
-    if (next === "review" && rating === null) setRating(5);
-    if (next === "tip" && rating === null) setRating(4);
-    if (next === "moment") setRating(null);
   }
 
   function toggleTag(tag: string) {
@@ -255,7 +236,7 @@ export function CommunityClient({
       return;
     }
     if (content.trim().length < 2) {
-      setFormError("请写下至少 2 个字的评价、建议或随记。");
+      setFormError("请写下至少 2 个字的随记或建议。");
       return;
     }
     const cleanUrl = zhihuUrl.trim();
@@ -281,7 +262,7 @@ export function CommunityClient({
           type: postType,
           city: city.trim(),
           placeName: placeName.trim() || city.trim(),
-          rating,
+          rating: null,
           content: content.trim(),
           tags,
           photos,
@@ -322,7 +303,7 @@ export function CommunityClient({
     const text = formatPostForZhihu({
       city: city.trim() || "杭州",
       placeName: placeName.trim(),
-      rating,
+      rating: null,
       type: postType,
       content: content.trim(),
       tags,
@@ -339,8 +320,8 @@ export function CommunityClient({
     const text = formatPostForZhihu({
       city: post.city,
       placeName: post.placeName,
-      rating: post.rating,
-      type: post.type,
+      rating: null,
+      type: post.type === "tip" ? "tip" : "moment",
       content: post.content,
       tags: post.tags,
     });
@@ -470,12 +451,8 @@ export function CommunityClient({
   }
 
   const stats = useMemo(() => {
-    const rated = posts.filter((p) => typeof p.rating === "number");
-    const avg = rated.length
-      ? (rated.reduce((sum, p) => sum + (p.rating ?? 0), 0) / rated.length).toFixed(1)
-      : "—";
     const userCount = posts.filter((p) => !p.isExample).length;
-    return { total: posts.length, userCount, avg };
+    return { total: posts.length, userCount };
   }, [posts]);
 
   const filteredPosts = useMemo(() => {
@@ -488,7 +465,10 @@ export function CommunityClient({
           return false;
         }
       }
-      if (typeFilter !== "all" && p.type !== typeFilter) return false;
+      if (typeFilter === "tip" && p.type !== "tip") return false;
+      if (typeFilter === "moment" && p.type !== "moment" && p.type !== "review") {
+        return false;
+      }
       if (kw) {
         const hay = `${p.city} ${p.placeName} ${p.content} ${p.authorName} ${p.tags.join(" ")}`.toLowerCase();
         if (!hay.includes(kw)) return false;
@@ -497,11 +477,7 @@ export function CommunityClient({
     });
 
     return [...list].sort((a, b) => {
-      if (sortBy === "rating") {
-        const ra = a.rating ?? -1;
-        const rb = b.rating ?? -1;
-        if (rb !== ra) return rb - ra;
-      } else if (sortBy === "likes") {
+      if (sortBy === "likes") {
         if (b.likes !== a.likes) return b.likes - a.likes;
       }
       return b.createdAt.localeCompare(a.createdAt);
@@ -527,50 +503,42 @@ export function CommunityClient({
   return (
     <main className="bg-watercolor-paper min-h-screen px-4 pt-6 pb-32 sm:pt-10">
       <div className="mx-auto max-w-2xl space-y-5">
-        {/* 头部明亮水彩手账 × 现代编辑风横幅 */}
-        <section className="relative overflow-hidden rounded-[28px] border border-[#E3DBD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#EEF6F2] p-6 text-[#1D352D] shadow-[0_10px_28px_rgba(36,77,67,0.06)] sm:p-7">
+        {/* 头部精简横幅 */}
+        <section className="relative overflow-hidden rounded-[26px] border border-[#E3DBD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#EEF6F2] px-6 py-5 text-[#1D352D] shadow-[0_10px_28px_rgba(36,77,67,0.06)] sm:px-7 sm:py-6">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 -right-12 h-48 w-48 rounded-full bg-[#C8E2D6]/40 blur-3xl"
+            className="pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-[#C8E2D6]/40 blur-3xl"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-14 left-1/4 h-44 w-44 rounded-full bg-[#FADBC6]/38 blur-3xl"
+            className="pointer-events-none absolute -bottom-14 left-1/4 h-40 w-40 rounded-full bg-[#FADBC6]/38 blur-3xl"
           />
 
-          <div className="relative z-10 flex items-end justify-between gap-4">
-            <div className="max-w-md space-y-2.5">
-              <p className="text-[11px] font-semibold tracking-[0.18em] text-[#3B6D5F] uppercase">
-                SYNCTRIP · 同行社区
-              </p>
-              <h1 className="font-editorial text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[30px]">
-                旅途评分与随记广场
-              </h1>
-              <p className="text-xs leading-relaxed text-[#526059] sm:text-[13px]">
-                上传景点/餐厅评分、同行避坑建议，或把打卡手账一键发到这里；也支持检索知乎真实讨论与复制发想法。
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-medium text-[#2A4A40]">
-                <span className="rounded-full border border-[#D8E1DB] bg-white/85 px-2.5 py-1 shadow-2xs">
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="max-w-md space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[11px] font-semibold tracking-[0.18em] text-[#3B6D5F] uppercase">
+                  SYNCTRIP
+                </p>
+                <span className="rounded-full border border-[#D8E1DB] bg-white/85 px-2.5 py-0.5 text-[10.5px] font-medium text-[#2A4A40] shadow-2xs">
                   共 {stats.total} 条分享
                   {stats.userCount > 0 ? `（含 ${stats.userCount} 条新发）` : ""}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#E6DAC2] bg-[#FCF7EA] px-2.5 py-1 text-[#7D5E22] shadow-2xs">
-                  <Star className="h-3 w-3 fill-[#E2A93B] text-[#E2A93B]" />
-                  均分 {stats.avg}
-                </span>
               </div>
+              <h1 className="font-editorial text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[28px]">
+                同行社区
+              </h1>
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() =>
                     composerOpen ? setComposerOpen(false) : openComposerAndScroll()
                   }
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#244D43] px-4.5 py-2 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(36,77,67,0.16)] transition hover:bg-[#1C3D35]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#244D43] px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(36,77,67,0.16)] transition hover:bg-[#1C3D35]"
                 >
                   <PenLine className="h-3.5 w-3.5" />
-                  {composerOpen ? "收起发布框" : "发布评价 / 随记"}
+                  {composerOpen ? "收起发布框" : "写旅途随记"}
                 </button>
                 <a
                   href={ZHIHU_LAUNCH_PIN_URL}
@@ -587,7 +555,7 @@ export function CommunityClient({
             <img
               src="/mascot/v7-poses/04_happy.png"
               alt="知伴小雪狐插画"
-              className="pointer-events-none hidden h-28 w-28 shrink-0 rounded-2xl object-contain drop-shadow-[0_6px_14px_rgba(36,77,67,0.12)] select-none sm:block"
+              className="pointer-events-none hidden h-22 w-22 shrink-0 rounded-2xl object-contain drop-shadow-[0_6px_14px_rgba(36,77,67,0.12)] select-none sm:block"
             />
           </div>
         </section>
@@ -613,26 +581,21 @@ export function CommunityClient({
           </div>
         )}
 
-        {/* 知乎社区联动检索卡 */}
-        <section className="rounded-[24px] border border-[#DCE4DE] bg-[#FFFDF8] p-4 shadow-[0_4px_18px_rgba(30,64,56,0.04)] sm:p-5">
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex min-w-0 items-start gap-2.5">
-              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#056DE8] text-[12px] font-bold text-white">
+        {/* 知乎社区联动检索卡（默认精简单行，点击展开） */}
+        <section className="rounded-[22px] border border-[#DCE4DE] bg-[#FFFDF8] px-4 py-3.5 shadow-[0_4px_18px_rgba(30,64,56,0.04)] sm:px-5">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#056DE8] text-[12px] font-bold text-white">
                 知
               </span>
-              <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-[#222B27]">
-                  联动知乎社区 · 查真实避坑讨论
-                </h2>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#66736D]">
-                  把知乎理性复盘变成小队协商的“第三方依据”；走完后也可一键复制动态或手账感想，手动粘贴回知乎发想法
-                </p>
-              </div>
+              <h2 className="truncate text-sm font-semibold text-[#222B27]">
+                联动知乎 · 查真实避坑讨论
+              </h2>
             </div>
             <button
               type="button"
               onClick={() => setZhihuOpen((v) => !v)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#DDE4DE] bg-white px-2.5 py-1 text-[11px] font-medium text-[#46564F] transition hover:bg-[#F3F6F4]"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#DDE4DE] bg-white px-3 py-1 text-[11px] font-medium text-[#46564F] transition hover:bg-[#F3F6F4]"
             >
               {zhihuOpen ? "收起" : "搜知乎"}
               {zhihuOpen ? (
@@ -768,26 +731,24 @@ export function CommunityClient({
 
             <form onSubmit={handleSubmitPost} className="mt-4 space-y-4">
               {/* 帖子分类 */}
-              <div className="grid grid-cols-3 gap-2">
-                {(["review", "tip", "moment"] as CommunityPostType[]).map(
-                  (t) => {
-                    const active = postType === t;
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => handleSelectType(t)}
-                        className={`cursor-pointer rounded-xl border px-2.5 py-2 text-center text-xs font-medium transition ${
-                          active
-                            ? "border-[#244D43] bg-[#E8F3EE] font-semibold text-[#1D463C]"
-                            : "border-[#E4DDD0] bg-white text-[#5B6762] hover:border-[#C8C0B0]"
-                        }`}
-                      >
-                        {POST_TYPE_META[t].shortLabel}
-                      </button>
-                    );
-                  }
-                )}
+              <div className="grid grid-cols-2 gap-2">
+                {(["moment", "tip"] as const).map((t) => {
+                  const active = postType === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setPostType(t)}
+                      className={`cursor-pointer rounded-xl border px-2.5 py-2 text-center text-xs font-medium transition ${
+                        active
+                          ? "border-[#244D43] bg-[#E8F3EE] font-semibold text-[#1D463C]"
+                          : "border-[#E4DDD0] bg-white text-[#5B6762] hover:border-[#C8C0B0]"
+                      }`}
+                    >
+                      {POST_TYPE_META[t].shortLabel}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* 城市 + 地点 + 昵称 */}
@@ -853,55 +814,6 @@ export function CommunityClient({
                     />
                   </div>
                 </div>
-              </div>
-
-              {/* 1-5 星评分 */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E7E0D3] bg-[#FAF8F4] px-3.5 py-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-[#3C4742]">
-                    体验评分
-                  </span>
-                  <div
-                    className="flex items-center gap-0.5"
-                    onMouseLeave={() => setHoverRating(null)}
-                  >
-                    {[1, 2, 3, 4, 5].map((star) => {
-                      const active = (hoverRating ?? rating ?? 0) >= star;
-                      return (
-                        <button
-                          key={star}
-                          type="button"
-                          aria-label={`${star} 星`}
-                          onMouseEnter={() => setHoverRating(star)}
-                          onClick={() => setRating(star)}
-                          className="cursor-pointer p-0.5 transition hover:scale-110"
-                        >
-                          <Star
-                            className={`h-5 w-5 ${
-                              active
-                                ? "fill-[#D99B26] text-[#D99B26]"
-                                : "text-[#CFC6B5]"
-                            }`}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <span className="text-[11px] font-medium text-[#7A6232]">
-                    {rating
-                      ? `${rating} 分 · ${RATING_LABELS[rating]}`
-                      : "纯随记（不打分）"}
-                  </span>
-                </div>
-                {rating !== null && (
-                  <button
-                    type="button"
-                    onClick={() => setRating(null)}
-                    className="cursor-pointer text-[11px] text-[#7A847F] underline-offset-2 hover:text-[#242B28] hover:underline"
-                  >
-                    清除评分
-                  </button>
-                )}
               </div>
 
               {/* 正文输入 */}
@@ -1097,10 +1009,9 @@ export function CommunityClient({
             <div className="flex flex-wrap items-center gap-1">
               {(
                 [
-                  { id: "all", label: "全部类型" },
-                  { id: "review", label: "评分评价" },
-                  { id: "tip", label: "避坑建议" },
+                  { id: "all", label: "全部" },
                   { id: "moment", label: "旅途随记" },
+                  { id: "tip", label: "避坑建议" },
                 ] as const
               ).map((tab) => (
                 <button
@@ -1134,12 +1045,11 @@ export function CommunityClient({
                 aria-label="排序方式"
                 value={sortBy}
                 onChange={(e) =>
-                  setSortBy(e.target.value as "latest" | "rating" | "likes")
+                  setSortBy(e.target.value as "latest" | "likes")
                 }
                 className="cursor-pointer rounded-xl border border-[#E4DDD0] bg-[#FAF8F4] px-2.5 py-1.5 text-[11px] font-medium text-[#3F4B46] focus:border-[#244D43] focus:outline-none"
               >
                 <option value="latest">最新发布</option>
-                <option value="rating">评分最高</option>
                 <option value="likes">觉得有用</option>
               </select>
             </div>
@@ -1153,7 +1063,7 @@ export function CommunityClient({
               这个筛选条件下还没有分享
             </p>
             <p className="mt-1 text-xs text-[#6B7772]">
-              可以切换城市或关键词，或者直接写下第一条体验评价。
+              可以切换城市或关键词，或者直接写下第一条旅途随记。
             </p>
             <button
               type="button"
@@ -1167,7 +1077,8 @@ export function CommunityClient({
         ) : (
           <div className="space-y-4">
             {visiblePosts.map((post) => {
-              const meta = POST_TYPE_META[post.type];
+              const displayType = post.type === "tip" ? "tip" : "moment";
+              const meta = POST_TYPE_META[displayType];
               const commentsExpanded = Boolean(openComments[post.id]);
               const initialChar = post.authorName.trim().slice(0, 1) || "旅";
               return (
@@ -1212,7 +1123,7 @@ export function CommunityClient({
                     </span>
                   </div>
 
-                  {/* 地点 + 星级行 */}
+                  {/* 地点行 */}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F3EB]/85 px-3 py-2">
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-[#2A423A]">
                       <MapPin className="h-3.5 w-3.5 text-[#2E7D6F]" />
@@ -1221,36 +1132,12 @@ export function CommunityClient({
                         ? ` · ${post.placeName}`
                         : ""}
                     </span>
-                    <div className="flex items-center gap-2.5">
-                      {post.rating !== null && (
-                        <span
-                          className="inline-flex items-center gap-1"
-                          aria-label={`评分 ${post.rating} 分`}
-                        >
-                          <span className="inline-flex items-center gap-0.5">
-                            {[1, 2, 3, 4, 5].map((s) => (
-                              <Star
-                                key={s}
-                                className={`h-3.5 w-3.5 ${
-                                  s <= post.rating!
-                                    ? "fill-[#D99B26] text-[#D99B26]"
-                                    : "text-[#D4CCBC]"
-                                }`}
-                              />
-                            ))}
-                          </span>
-                          <span className="text-[11px] font-semibold text-[#7A5B1C]">
-                            {post.rating}.0
-                          </span>
-                        </span>
-                      )}
-                      <Link
-                        href={`/start?city=${encodeURIComponent(post.city)}`}
-                        className="text-[10.5px] font-semibold text-[#245F50] hover:underline"
-                      >
-                        发起同城 →
-                      </Link>
-                    </div>
+                    <Link
+                      href={`/start?city=${encodeURIComponent(post.city)}`}
+                      className="text-[10.5px] font-semibold text-[#245F50] hover:underline"
+                    >
+                      发起同城 →
+                    </Link>
                   </div>
 
                   {/* 正文 */}
@@ -1505,7 +1392,7 @@ export function CommunityClient({
         )}
 
         <p className="pt-2 text-center text-[11px] text-[#86918C]">
-          带「示例帖」标记的内容为预置示范卡片；你发布的评价、随记与照片保存在当前设备本地服务中。
+          带「示例帖」标记为预置示范；新发布的随记与照片保存在当前服务中。
         </p>
       </div>
 
