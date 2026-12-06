@@ -3,7 +3,7 @@ import path from "node:path";
 import type { MemberRecord, Trip, TripLodging } from "./types";
 import { sanitizeTripLodging } from "./hangzhouLodging";
 import { buildPersonaCard } from "./rules";
-import { generateOpaqueToken } from "./session";
+import { generateOpaqueToken, safeTimingEqual } from "./session";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const TRIPS_FILE = path.join(DATA_DIR, "trips.json");
@@ -140,6 +140,7 @@ export function createCustomTrip(params: {
     expectedCount: params.expectedCount,
     lodging: sanitizeTripLodging(params.lodging, params.days),
     members: [organizer],
+    nextMemberSeq: 2,
     revision: 0,
     status: "collecting",
     currentTripDay: 1,
@@ -201,13 +202,13 @@ export function joinTripMember(params: {
     };
   }
 
-  // 1) 已加入成员重访自动回到自己的页面，不重复占位
+  // 1) 已加入成员重访自动回到自己的页面，不重复占位（恒定时间比对）
   if (params.existingCred) {
     const existing = trip.members.find(
       (m) =>
         m.id === params.existingCred?.memberId &&
         m.sessionToken &&
-        m.sessionToken === params.existingCred.sessionToken
+        safeTimingEqual(m.sessionToken, params.existingCred.sessionToken)
     );
     if (existing) {
       return { ok: true, alreadyJoined: true, trip, member: existing };
@@ -216,12 +217,11 @@ export function joinTripMember(params: {
 
   if (trip.finishedAt) return { ok: false, code: "FULL", status: 409, error: "这趟旅行已经结束。" };
 
-  // 2) 校验邀请令牌（如小队设了 inviteToken 且传入了错误令牌则拦截）
+  // 2) 严格校验邀请令牌（未传、传空或令牌不匹配均直接拦截，防止空值绕过）
   if (
     trip.mode === "multiplayer" &&
     trip.inviteToken &&
-    params.inviteToken &&
-    params.inviteToken !== trip.inviteToken
+    (!params.inviteToken || !safeTimingEqual(params.inviteToken, trip.inviteToken))
   ) {
     return {
       ok: false,
@@ -241,10 +241,10 @@ export function joinTripMember(params: {
     };
   }
 
-  // 4) 校验小队口令（输错不占位！）
+  // 4) 校验小队口令（恒定时间比对，输错绝不占位！）
   if (trip.passcode && trip.passcode.trim().length > 0) {
     const inputPass = (params.passcode ?? "").trim();
-    if (!inputPass || inputPass !== trip.passcode.trim()) {
+    if (!inputPass || !safeTimingEqual(inputPass, trip.passcode.trim())) {
       return {
         ok: false,
         code: "WRONG_PASSCODE",
@@ -274,12 +274,13 @@ export function joinTripMember(params: {
     finalName = `${cleanName}${suffix}`;
   }
 
-  // 分配唯一新成员 ID（即使移除过旧成员也绝不复用旧 ID，彻底防旧凭证或投票混淆）
+  // 分配单调递增的新成员 ID（即使移除过旧成员也绝不复用旧 ID，彻底防旧凭证或投票混淆）
   const usedIds = new Set(trip.members.map((m) => m.id));
-  let seq = trip.members.length + 1;
+  let seq = Math.max(trip.nextMemberSeq ?? 2, trip.members.length + 1);
   while (usedIds.has(`m${seq}`)) {
     seq += 1;
   }
+  trip.nextMemberSeq = seq + 1;
 
   const newMember: MemberRecord = {
     id: `m${seq}`,

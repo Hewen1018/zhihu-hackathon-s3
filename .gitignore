@@ -8,6 +8,7 @@ dist/
 build/
 .env
 .env.*
+!.env.example
 *.log
 
 # 系统杂项文件
@@ -29,3 +30,4 @@ zhihu-cli-skill.zip
 
 # 官方 Skill 与临时解压目录（本地参考，不入库）
 .azips/
+*.zip

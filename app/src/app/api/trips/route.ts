@@ -86,7 +86,7 @@ export async function POST(req: Request) {
       trip: toPublicTripView(trip, organizer.id),
       memberToken: `${organizer.id}.${organizer.sessionToken}`,
     });
-    attachMemberSessionCookie(res, trip.id, organizer);
+    attachMemberSessionCookie(res, trip.id, organizer, req);
     return res;
   } catch (err) {
     return NextResponse.json(

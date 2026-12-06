@@ -6,6 +6,13 @@ export function generateOpaqueToken(bytes = 18): string {
   return crypto.randomBytes(bytes).toString("base64url");
 }
 
+export function safeTimingEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export function getMemberCookieName(tripId: string): string {
   const safe = tripId.replace(/[^a-zA-Z0-9_-]/g, "_");
   return `synctrip_m_${safe}`;
@@ -77,9 +84,7 @@ export function resolveTripActor(req: Request, trip: Trip): MemberRecord | null 
     const member = trip.members.find((m) => m.id === cred.memberId);
     if (!member || !member.sessionToken) return null;
     // 恒定时间比对防时序猜测
-    const a = Buffer.from(member.sessionToken);
-    const b = Buffer.from(cred.sessionToken);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    if (!safeTimingEqual(member.sessionToken, cred.sessionToken)) {
       return null;
     }
     return member;
@@ -94,14 +99,24 @@ export function resolveTripActor(req: Request, trip: Trip): MemberRecord | null 
 export function attachMemberSessionCookie(
   res: NextResponse,
   tripId: string,
-  member: MemberRecord
+  member: MemberRecord,
+  req?: Request
 ) {
   if (!member.sessionToken) return;
+  const forwardedProto = req?.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const isHttps =
+    forwardedProto === "https" ||
+    Boolean(req?.url.startsWith("https://"));
   res.cookies.set({
     name: getMemberCookieName(tripId),
     value: `${member.id}.${member.sessionToken}`,
     httpOnly: true,
     sameSite: "lax",
+    secure: isHttps,
     path: "/",
     maxAge: 60 * 60 * 24 * 365, // 同一浏览器可回看自己的旅行
   });

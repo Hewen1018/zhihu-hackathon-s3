@@ -246,6 +246,7 @@ export interface Trip {
   expectedCount: number;
   lodging?: TripLodging;
   members: MemberRecord[];
+  nextMemberSeq?: number;
   revision: number;
   finishedAt?: string;
   bookedHotel?: import("./atlas").MapPlace;

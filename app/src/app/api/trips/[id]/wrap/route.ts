@@ -35,6 +35,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     writeAllTrips({ ...readAllTrips(), [id]: trip });
   }
   const response = NextResponse.json({ trip: toPublicTripView(trip, actor.id) });
-  attachMemberSessionCookie(response, id, actor);
+  attachMemberSessionCookie(response, id, actor, req);
   return response;
 }

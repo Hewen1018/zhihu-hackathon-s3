@@ -49,7 +49,7 @@ export async function POST(
       trip: toPublicTripView(result.trip, result.member.id),
       memberToken: `${result.member.id}.${result.member.sessionToken}`,
     });
-    attachMemberSessionCookie(res, result.trip.id, result.member);
+    attachMemberSessionCookie(res, result.trip.id, result.member, req);
     return res;
   } catch (err) {
     return NextResponse.json(

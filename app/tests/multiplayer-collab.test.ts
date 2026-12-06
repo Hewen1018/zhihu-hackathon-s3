@@ -47,6 +47,17 @@ test("多人建队、只看不占位、输错口令不占位、已加入重访�
   assert.equal(preview.requiresPasscode, true);
   assert.equal(preview.isFull, false);
 
+  // 缺少或传空邀请令牌绝不能绕过校验占位
+  const missingInvite = joinTripMember({
+    tripId: trip.id,
+    inviteToken: null,
+    displayName: "无令牌访客",
+    passcode: "xihu88",
+  });
+  assert.equal(missingInvite.ok, false);
+  if (!missingInvite.ok) assert.equal(missingInvite.code, "INVALID_INVITE");
+  assert.equal(getTripById(trip.id)?.members.length, 1);
+
   // 输错口令绝不占位
   const badPass = joinTripMember({
     tripId: trip.id,
@@ -159,7 +170,7 @@ test("最后一个名额并发抢占只能放进 1 人；发起人移除误加�
   });
   assert.equal(resolveTripActor(removedReq, getTripById(trip.id)!), null);
 
-  // 用同一邀请链接重新拉正确朋友加入成功！
+  // 用同一邀请链接重新拉正确朋友加入成功，且绝不复用刚被移除成员的旧 ID！
   const joinReplacement = joinTripMember({
     tripId: trip.id,
     inviteToken: trip.inviteToken,
@@ -167,6 +178,9 @@ test("最后一个名额并发抢占只能放进 1 人；发起人移除误加�
     passcode: "ok66",
   });
   assert.equal(joinReplacement.ok, true);
+  if (joinReplacement.ok) {
+    assert.notEqual(joinReplacement.member.id, winnerMember!.id);
+  }
   assert.equal(getTripById(trip.id)?.members.length, 3);
 });
 

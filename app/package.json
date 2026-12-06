@@ -6,11 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/core-rules.test.ts tests/zhihu-transport.test.ts tests/multiplayer-collab.test.ts"
   },
   "dependencies": {
     "@fly-ai/flyai-cli": "^1.0.16",
-    "@rive-app/react-canvas": "^4.42.0",
     "gcoord": "^1.0.7",
     "lucide-react": "^0.511.0",
     "motion": "^12.12.1",
