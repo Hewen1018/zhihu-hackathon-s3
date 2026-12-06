@@ -720,30 +720,33 @@ export function InteractivePlanMap({
           </div>
         )}
 
-        {/* 多方案切换（仅共同方案页且有 >= 2 套时展示） */}
+        {/* 多方案切换（紧凑单行分段胶囊，绝不硬截半句话） */}
         {allowPlanSwitch && !forcedPlan && trip.plans.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-[#5C6662]">查看方案：</span>
-            {trip.plans.map((p, idx) => {
-              const active = p.id === activePlan.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    setPickedPlanId(p.id);
-                    setSelectedKey("");
-                  }}
-                  className={`cursor-pointer rounded-full px-3 py-1 font-medium transition ${
-                    active
-                      ? "bg-[#2E7D6F] text-white"
-                      : "bg-white text-[#526058] ring-1 ring-[#DCE1D6] hover:bg-[#F1F5F2]"
-                  }`}
-                >
-                  方案 {idx + 1}：{p.title.replace(/^[^·]*·\s*/, "").slice(0, 10)}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2 text-[11px]">
+            <span className="shrink-0 text-[#5C6662]">方案</span>
+            <div className="inline-flex rounded-full border border-[#E2DACB] bg-[#F4EFE5] p-0.5">
+              {trip.plans.map((p, idx) => {
+                const active = p.id === activePlan.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    title={p.title}
+                    onClick={() => {
+                      setPickedPlanId(p.id);
+                      setSelectedKey("");
+                    }}
+                    className={`cursor-pointer rounded-full px-3 py-1 font-medium whitespace-nowrap transition ${
+                      active
+                        ? "bg-[#2E7D6F] font-semibold text-white shadow-2xs"
+                        : "text-[#526058] hover:text-[#1D352D]"
+                    }`}
+                  >
+                    方案 {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
