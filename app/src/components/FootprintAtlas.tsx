@@ -76,6 +76,7 @@ export interface RealJourneyStop {
   note: string;
   photos: string[];
   visited?: boolean;
+  category?: "sight" | "meal" | "rest" | "indoor";
 }
 
 export interface RealJourneySummary {
@@ -924,7 +925,7 @@ export function FootprintAtlas({
     showDemo,
   ]);
 
-  // 汇总所有“已打卡餐厅 / 已走过景点 + 留下的话”（合并真实自写手账与示例点亮地点）
+  // 汇总所有“已打卡餐厅 / 已走过景点 + 留下的话”（合并真实行程已点亮站点、真实自写手账与示例点亮地点）
   const visitedDigest = useMemo(() => {
     interface DigestItem {
       id: string;
@@ -939,10 +940,12 @@ export function FootprintAtlas({
       isUser: boolean;
       demoCityId?: DemoCityId;
       spotId?: string;
+      realCityName?: string;
     }
 
     const items: DigestItem[] = [];
     const userNoteBySpot = new Map<string, JournalCardRecord>();
+    const seenRealKeys = new Set<string>();
 
     for (const c of userJournalCards) {
       const matchedSpot = ALL_DEMO_SPOTS.find((sp) =>
@@ -952,10 +955,12 @@ export function FootprintAtlas({
         userNoteBySpot.set(matchedSpot.id, c);
         continue;
       }
+      const cleanCity = c.city.replace(/市$/, "").trim();
+      seenRealKeys.add(`${cleanCity}:${c.placeName.trim()}`);
       items.push({
         id: `usr-${c.id}`,
         kind: c.category === "meal" ? "restaurant" : "sight",
-        city: c.city,
+        city: cleanCity,
         name: c.placeName,
         sub: `${c.dateLabel}${c.stamp ? ` · ${c.stamp}` : ""}`,
         note: c.note || "已贴进我的随行手账。",
@@ -969,11 +974,59 @@ export function FootprintAtlas({
             title: c.placeName,
             caption: c.note || "已贴进我的随行手账。",
             dateLabel: c.dateLabel,
-            cityName: c.city,
+            cityName: cleanCity,
           },
         ],
         isUser: true,
       });
+    }
+
+    // 合并真实已结束行程中已点亮的景点与餐厅（如西安、杭州等全国任意城市）
+    for (const j of endedJourneys) {
+      const cleanCity = j.city.replace(/市$/, "").trim();
+      for (const st of j.stops) {
+        if (!st.visited) continue;
+        const dedupeKey = `${cleanCity}:${st.name.trim()}`;
+        if (seenRealKeys.has(dedupeKey)) continue;
+        seenRealKeys.add(dedupeKey);
+        const isMeal =
+          st.category === "meal" ||
+          /肉夹馍|面|餐|馆|菜|火锅|烧烤|茶楼|小吃|早茶|泡馍|凉皮|美食/.test(
+            st.name
+          );
+        const realPhotos: DemoSpotPhoto[] = st.photos.slice(0, 2).map((fname, idx) => ({
+          id: `real-ph-${j.id}-${st.key}-${idx}`,
+          src: `/api/trips/${encodeURIComponent(j.id)}/photos?stop=${encodeURIComponent(st.key)}&name=${encodeURIComponent(fname)}`,
+          label: "我的实拍",
+          title: st.name,
+          caption: st.note || `${cleanCity}第 ${st.day} 天打卡留念`,
+          dateLabel: j.date,
+          cityName: cleanCity,
+        }));
+        if (realPhotos.length === 0) {
+          realPhotos.push({
+            id: `real-fb-${j.id}-${st.key}`,
+            src: getDefaultSpotPhoto(cleanCity, st.name, isMeal ? "meal" : "sight"),
+            label: isMeal ? "行程餐厅" : "行程景点",
+            title: st.name,
+            caption: st.note || `${cleanCity}真实行程已点亮`,
+            dateLabel: j.date,
+            cityName: cleanCity,
+          });
+        }
+        items.push({
+          id: `real-${j.id}-${st.key}`,
+          kind: isMeal ? "restaurant" : "sight",
+          city: cleanCity,
+          name: st.name,
+          sub: `${j.date} · 第 ${st.day} 天`,
+          note: st.note || `在${cleanCity}真实行程中完成到站点亮。`,
+          rating: null,
+          photos: realPhotos,
+          isUser: true,
+          realCityName: j.city,
+        });
+      }
     }
 
     if (showDemo) {
@@ -1071,7 +1124,7 @@ export function FootprintAtlas({
       restaurantPreview: buildPreview(restaurants, "点亮餐厅后会汇总在这里"),
       sightPreview: buildPreview(sights, "点亮景点后会汇总在这里"),
     };
-  }, [litSet, photosBySpot, showDemo, userJournalCards]);
+  }, [endedJourneys, litSet, photosBySpot, showDemo, userJournalCards]);
 
   const donutR = 44;
   const donutC = 2 * Math.PI * donutR;
@@ -3492,6 +3545,27 @@ export function FootprintAtlas({
                           >
                             <MapPin className="h-3 w-3" />
                             在{item.city}地图定位 / 写新笔记 →
+                          </button>
+                        )}
+                        {!item.demoCityId && item.realCityName && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targetCity = item.realCityName!;
+                              setDigestModal(null);
+                              setView("china");
+                              setSelectedRealCity(targetCity);
+                              window.setTimeout(() => {
+                                realCityCardRef.current?.scrollIntoView({
+                                  behavior: "smooth",
+                                  block: "center",
+                                });
+                              }, 120);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-0.5 pt-0.5 text-[10.5px] font-semibold text-[#245F50] hover:underline"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            在{item.city}足迹档案查看 / 补传照片 →
                           </button>
                         )}
                       </div>

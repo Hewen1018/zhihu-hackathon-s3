@@ -615,16 +615,16 @@ export function CommunityClient({
 
         {/* 知乎社区联动检索卡 */}
         <section className="rounded-[24px] border border-[#DCE4DE] bg-[#FFFDF8] p-4 shadow-[0_4px_18px_rgba(30,64,56,0.04)] sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#056DE8] text-[12px] font-bold text-white">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#056DE8] text-[12px] font-bold text-white">
                 知
               </span>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-[#222B27]">
                   联动知乎社区 · 查真实避坑讨论
                 </h2>
-                <p className="text-[11px] text-[#66736D]">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[#66736D]">
                   把知乎理性复盘变成小队协商的“第三方依据”；走完后也可一键复制动态或手账感想，手动粘贴回知乎发想法
                 </p>
               </div>

@@ -1652,7 +1652,7 @@ export default function TripWorkspacePage() {
 
             {/* 试玩房 3 步亮点指路条（防止直达方案页时评委错过“捂眼保密”与“陌生人隔离”） */}
             {trip.mode === "demo" && !dismissedDemoGuide && !trip.finishedAt && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D4E3DB] bg-gradient-to-r from-[#EEF7F2] via-[#FAF8F2] to-[#FDF2EA] px-3.5 py-2 text-[11px] text-[#284239]">
+              <div className="relative rounded-2xl border border-[#D4E3DB] bg-gradient-to-r from-[#EEF7F2] via-[#FAF8F2] to-[#FDF2EA] px-3.5 py-2 pr-9 text-[11px] text-[#284239]">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-semibold text-[#1D4E41]">
                     30 秒试玩推荐看：
@@ -1703,7 +1703,7 @@ export default function TripWorkspacePage() {
                   type="button"
                   aria-label="关闭试玩提示"
                   onClick={() => setDismissedDemoGuide(true)}
-                  className="cursor-pointer rounded-full p-0.5 text-[#7A8680] hover:bg-white/80 hover:text-[#284239]"
+                  className="absolute top-2 right-2 cursor-pointer rounded-full p-1 text-[#7A8680] hover:bg-white/80 hover:text-[#284239]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -2271,33 +2271,33 @@ export default function TripWorkspacePage() {
                   </div>
                 )}
 
-                {/* 天气与知乎社区真实讨论依据（默认展开前 3 条，突出知乎理性参考价值） */}
+                {/* 天气与知乎社区真实讨论依据（默认精简露出首条高赞知乎依据，避免挤掉手机首屏方案卡） */}
                 {(() => {
                   const zhihuEvCount = trip.evidence.filter(
                     (e) => e.sourceType === "zhihu"
                   ).length;
                   const visibleEv = showAllEvidence
                     ? trip.evidence
-                    : trip.evidence.slice(0, 3);
+                    : trip.evidence.slice(0, 1);
                   return (
-                    <section className="rounded-2xl border border-[#D8E2EC] bg-gradient-to-br from-[#F4F8FC] via-[#FFFDF9] to-[#F3F8F5] px-4 py-3.5 shadow-[0_3px_14px_rgba(5,109,232,0.04)] space-y-2.5">
+                    <section className="rounded-2xl border border-[#D8E2EC] bg-gradient-to-br from-[#F4F8FC] via-[#FFFDF9] to-[#F3F8F5] px-3.5 py-3 shadow-[0_3px_14px_rgba(5,109,232,0.04)] space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#056DE8] text-[10.5px] font-bold text-white">
                             知
                           </span>
                           <span className="font-bold text-[#1E312B]">
-                            知乎社区讨论与客观依据
+                            知乎讨论与客观依据
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE4DE] bg-white/90 px-2 py-0.5 text-[10.5px] text-[#45564F]">
-                            <CloudSun className="h-3 w-3 text-[#2E7D6F]" />
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE4DE] bg-white/90 px-2 py-0.5 text-[10px] text-[#45564F]">
+                            <CloudSun className="h-3 w-3 shrink-0 text-[#2E7D6F]" />
                             {trip.weatherSummary || "出发日天气暂待核实"}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setShowEvidence(!showEvidence)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#D4DFEA] bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-[#056DE8] hover:bg-[#EEF5FD] cursor-pointer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D4DFEA] bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-[#056DE8] hover:bg-[#EEF5FD] cursor-pointer"
                         >
                           {zhihuEvCount > 0
                             ? `${zhihuEvCount} 条知乎 · 共 ${trip.evidence.length} 条`
@@ -2309,17 +2309,14 @@ export default function TripWorkspacePage() {
                           )}
                         </button>
                       </div>
-                      <p className="text-[11px] leading-relaxed text-[#52605A]">
-                        用知乎真实避坑讨论与客观天气/公告做“第三方依据”，让路线取舍有据可查，不变成朋友之间“谁迁就谁”。
-                      </p>
                       {showEvidence && trip.evidence.length > 0 && (
-                        <div className="space-y-2 border-t border-dashed border-[#DFE5EB] pt-2.5 text-xs">
+                        <div className="space-y-1.5 border-t border-dashed border-[#DFE5EB] pt-2 text-xs">
                           {visibleEv.map((ev, idx) => {
                             const isZhihu = ev.sourceType === "zhihu";
                             return (
                               <div
                                 key={`${ev.title}-${idx}`}
-                                className="rounded-xl border border-[#EAE5DA] bg-white/90 p-2.5"
+                                className="rounded-xl border border-[#EAE5DA] bg-white/90 px-2.5 py-2"
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex min-w-0 items-center gap-1.5">
@@ -2348,21 +2345,21 @@ export default function TripWorkspacePage() {
                                     </a>
                                   )}
                                 </div>
-                                <p className="mt-1 line-clamp-2 text-[11px] text-[#5C6662]">
+                                <p className="mt-1 line-clamp-1 text-[11px] text-[#5C6662]">
                                   {ev.snippet}
                                 </p>
                               </div>
                             );
                           })}
-                          {trip.evidence.length > 3 && (
+                          {trip.evidence.length > 1 && (
                             <button
                               type="button"
                               onClick={() => setShowAllEvidence((v) => !v)}
                               className="cursor-pointer text-[11px] font-medium text-[#2E7D6F] hover:underline"
                             >
                               {showAllEvidence
-                                ? "只看前 3 条"
-                                : `展开其余 ${trip.evidence.length - 3} 条依据`}
+                                ? "收起，只看首条"
+                                : `展开其余 ${trip.evidence.length - 1} 条知乎与天气依据`}
                             </button>
                           )}
                         </div>

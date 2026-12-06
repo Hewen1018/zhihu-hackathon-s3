@@ -54,6 +54,7 @@ export default async function History() {
                 note: placeNote(trip.city, s.name, s.tags),
                 photos: listPhotos(albumDir(trip.id, me.id, key)),
                 visited: visitedSet.has(key),
+                category: s.category,
               };
             })
           ) ?? [])
