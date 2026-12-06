@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ExternalLink,
@@ -33,6 +33,9 @@ export interface HotelSearchPickerProps {
     hotelId: string | null;
     hotelName: string;
     zoneId?: string;
+    hotelLon?: number | null;
+    hotelLat?: number | null;
+    hotelAddress?: string;
   }) => void;
   compact?: boolean;
 }
@@ -69,6 +72,15 @@ export function HotelSearchPicker({
   const [webMatches, setWebMatches] = useState<WebHotelHint[]>([]);
   const [lastSearchedQuery, setLastSearchedQuery] = useState<string>("");
   const [customZone, setCustomZone] = useState<string>(zoneId || "hz-zone-hubin");
+
+  // 切换目的地城市时清空旧城市的酒店搜索词与结果，避免把“西湖”带进广州或哈尔滨
+  useEffect(() => {
+    setQuery("");
+    setServerHotels(null);
+    setWebMatches([]);
+    setLastSearchedQuery("");
+    setShowAll(false);
+  }, [city]);
 
   const localMatches = useMemo(() => {
     if (!isHz) return [];
@@ -117,6 +129,9 @@ export function HotelSearchPicker({
       hotelId: hotel.id,
       hotelName: hotel.name,
       zoneId: customZone,
+      hotelLon: hotel.lon,
+      hotelLat: hotel.lat,
+      hotelAddress: hotel.address,
     });
   }
 
@@ -280,14 +295,16 @@ export function HotelSearchPicker({
         </div>
       )}
 
-      {/* 杭州匹配出的真实酒店列表 */}
-      {isHz && displayedHotels.length > 0 && (
+      {/* 全国匹配出的真实酒店列表 */}
+      {displayedHotels.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px] text-[#6D756F]">
             <span>
               {trimmedQuery
-                ? `找到 ${totalMatched} 家匹配的杭州参考酒店（点击即可选定）`
-                : `常用杭州参考酒店（共 ${HANGZHOU_HOTELS.length} 家，可直接点选或上方搜索）`}
+                ? `找到 ${totalMatched} 家匹配的${city.trim() || "目的地"}酒店（点击即可选定）`
+                : isHz
+                  ? `常用杭州参考酒店（共 ${HANGZHOU_HOTELS.length} 家，可直接点选或上方搜索）`
+                  : `已检索到 ${totalMatched} 家${city.trim()}真实酒店（点击即可选定）`}
             </span>
             {totalMatched > displayedHotels.length && (
               <button

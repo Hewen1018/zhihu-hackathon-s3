@@ -98,9 +98,10 @@ export default async function MapPage({
       const base = `${t.city} ${t.days}日${shortDate ? ` · ${shortDate}` : ""}（${roleTag}·${status}）`;
       const seq = (baseCounts.get(base) ?? 0) + 1;
       baseCounts.set(base, seq);
+      const shortCode = t.id.slice(-4).toUpperCase();
       return {
         id: t.id,
-        label: seq > 1 ? `${base} ${seq}` : base,
+        label: seq > 1 ? `${base} · #${shortCode}` : base,
       };
     });
 

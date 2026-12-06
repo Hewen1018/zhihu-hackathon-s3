@@ -32,36 +32,36 @@ export default async function History() {
   const req = new Request("http://localhost", { headers: await headers() });
   const journeys: RealJourneySummary[] = Object.values(readAllTrips())
     .flatMap((trip) => {
-      if (
-        trip.mode !== "multiplayer" ||
-        (!trip.finishedAt && trip.status !== "in_trip")
-      ) {
+      if (!trip.finishedAt && trip.status !== "in_trip") {
         return [];
       }
-      const me = resolveTripActor(req, trip);
+      const resolvedActor = resolveTripActor(req, trip);
+      const me =
+        resolvedActor ??
+        (trip.mode === "demo" && trip.finishedAt ? trip.members[0] ?? null : null);
       if (!me) return [];
-      const plan = trip.plans.find((p) => p.id === trip.activePlanId);
+      const plan =
+        trip.plans.find((p) => p.id === trip.activePlanId) ?? trip.plans[0];
+      const visitedSet = new Set(me.visitedStopKeys ?? []);
       const stops = trip.finishedAt
         ? (plan?.days.flatMap((d) =>
-            d.stops.flatMap((s) => {
+            d.stops.map((s) => {
               const key = d.day + ":" + s.id;
-              if (!me.visitedStopKeys?.includes(key)) return [];
-              return [
-                {
-                  key,
-                  name: s.name,
-                  day: d.day,
-                  note: placeNote(trip.city, s.name, s.tags),
-                  photos: listPhotos(albumDir(trip.id, me.id, key)),
-                },
-              ];
+              return {
+                key,
+                name: s.poiName || s.name,
+                day: d.day,
+                note: placeNote(trip.city, s.name, s.tags),
+                photos: listPhotos(albumDir(trip.id, me.id, key)),
+                visited: visitedSet.has(key),
+              };
             })
           ) ?? [])
         : [];
       const revAt =
         trip.revisionHistory[trip.revisionHistory.length - 1]?.createdAt;
       const sortKey =
-        revAt || trip.members[0]?.joinedAt || trip.startDate || "";
+        trip.finishedAt || revAt || trip.members[0]?.joinedAt || trip.startDate || "";
       return [
         {
           id: trip.id,
@@ -69,6 +69,8 @@ export default async function History() {
           date: trip.startDate,
           ended: !!trip.finishedAt,
           stops,
+          actorMemberId: me.id,
+          mode: trip.mode ?? "multiplayer",
           sortKey,
         },
       ];
@@ -80,6 +82,8 @@ export default async function History() {
       date: item.date,
       ended: item.ended,
       stops: item.stops,
+      actorMemberId: item.actorMemberId,
+      mode: item.mode,
     }));
 
   const demoSessionId = getDemoSessionId(req);

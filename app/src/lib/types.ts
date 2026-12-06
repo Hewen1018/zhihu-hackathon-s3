@@ -10,14 +10,25 @@ export type FoxMood =
 export type TripMode = "multiplayer" | "demo";
 export type TripLodgingStatus = "unset" | "booked" | "unbooked";
 export type TransitMode = "walk" | "metro" | "taxi";
+export type RoomSharingPreference =
+  | "same_gender_share"
+  | "mixed_split"
+  | "single_rooms";
 
 export interface TripLodging {
   status: TripLodgingStatus;
   hotelId?: string | null;
   hotelName?: string;
+  hotelLon?: number | null;
+  hotelLat?: number | null;
+  hotelAddress?: string;
   zoneId?: string | null;
   nights?: number;
   preferredTransitBySpot?: Record<string, TransitMode>;
+  /** 未订酒店时的分房结构（用于飞猪实时推荐房型与人均估算） */
+  roomSharing?: RoomSharingPreference;
+  maleCount?: number;
+  femaleCount?: number;
 }
 
 export type MorningPreference = "early" | "late" | "flexible" | "skipped";

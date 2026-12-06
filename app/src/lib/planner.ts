@@ -1,5 +1,10 @@
 import { adaptHangzhouDaysToHotel } from "./hangzhouLodging";
-import { fillCityStops, placeWishes, resolveWishes } from "./travelLookup";
+import {
+  fillCityStops,
+  getCityCoreProfile,
+  placeWishes,
+  resolveWishes,
+} from "./travelLookup";
 import { sanitizeGroupMessage } from "./privacy";
 import {
   checkBudgetScopeClarity,
@@ -42,12 +47,26 @@ function summarizeAnonymousWishes(
 ): WishPlacement[] {
   const placed: WishPlacement[] = [];
   for (const input of allInputs) {
-    for (const [category, wishes] of [["meal", input.foods ?? []], ["sight", input.sights ?? []]] as const) {
+    for (const [category, wishes] of [
+      ["meal", input.foods ?? []],
+      ["sight", input.sights ?? []],
+    ] as const) {
       for (const wish of wishes) {
-        if (placed.some(p => p.wishSummary === wish)) continue;
+        if (placed.some((p) => p.wishSummary === wish)) continue;
         for (const d of days) {
-          const stop = d.stops.find(s => (category === "meal" ? s.category === "meal" : s.category !== "meal") && s.name.includes(wish));
-          if (stop) { placed.push({wishSummary:wish, day:d.day, stopName:stop.name}); break; }
+          const stop = d.stops.find(
+            (s) =>
+              (category === "meal"
+                ? s.category === "meal"
+                : s.category !== "meal") &&
+              (s.name.includes(wish) ||
+                (s.poiName?.includes(wish) ?? false) ||
+                (s.morningSplitDetail?.earlyPlan.includes(wish) ?? false))
+          );
+          if (stop) {
+            placed.push({ wishSummary: wish, day: d.day, stopName: stop.name });
+            break;
+          }
         }
       }
     }
@@ -494,16 +513,16 @@ function buildGenericCityDays(params: {
       {
         id: `gen-d${day}-${strategy}-3`,
         time: needsFrequentRest ? "15:00 - 17:00" : "14:30 - 17:00",
-        name: `${city}文艺街区或室内展馆（可随时坐下歇脚）`,
-        category: "rest",
-        walkMinutes: Math.min(15, legWalk),
+        name: `${city}人文街区 / 展馆平路慢逛`,
+        category: "sight",
+        walkMinutes: Math.min(18, legWalk),
         walkStatus: "ok",
-        estimatedCostPerPerson: 30,
-        openingStatus: null,
+        estimatedCostPerPerson: 0,
+        openingStatus: "出发前请核对当天开放时间",
         dietarySuitability: "ok",
-        restNote: "室内外结合，预留充足休息座位",
-        tags: ["平路", "歇脚"],
-        zhihuTip: "预留半小时咖啡/茶饮休息，不赶场。",
+        restNote: "沿途有座椅与茶饮店，随时可坐下歇脚",
+        tags: ["平路"],
+        zhihuTip: "下午安排一处好走的主城街区或展馆，不赶场。",
         sourceUrl: ref,
         sourceTitle: refTitle,
       },
@@ -695,8 +714,14 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
   const resolvedWishes = await resolveWishes(trip.city, allInputs);
   placeWishes(splitDays, allInputs, resolvedWishes);
   placeWishes(slowDays, allInputs, resolvedWishes);
-  if(!isHangzhou){
-    await Promise.all([splitDays,slowDays].map(days=>fillCityStops(trip.city,days,resolvedWishes).catch(()=>undefined)));
+  if (!isHangzhou) {
+    await Promise.all(
+      [splitDays, slowDays].map((days) =>
+        fillCityStops(trip.city, days, resolvedWishes, allInputs).catch(
+          () => undefined
+        )
+      )
+    );
   }
 
   // 严格统计真实作息与同行意愿（绝不把 skipped 算成 flexible/together）
@@ -710,16 +735,17 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
     !(hasEarly && hasLate) ||
     (explicitMeetupCount > 0 && togetherVotes === explicitMeetupCount);
 
+  const areaHint = isHangzhou ? "湖边" : "主片区沿线";
+
   const splitOption = evaluateAndBuildOption({
     id: "opt-split-regroup",
     title: "方案 · 上午分头自由，中午准点碰头",
-    tagline:
-      "想早起拍照的先出发，想晚起的睡饱再出门，中午 12:00 湖边准点会合吃午饭，谁也不用委屈作息。",
+    tagline: `想早起逛的先出发，想晚起的睡饱再出门，中午 12:00 在${areaHint}准点会合吃午饭，谁也不用委屈作息。`,
     strategyType: "split_regroup",
     fitScore: hasEarly && hasLate ? 94 : 86,
     fitSummary:
       strictestWalk !== null && strictestWalk <= 25
-        ? "已按队内舒适步行节奏自动拆短单段路程并在湖边中段安排坐下歇脚点。"
+        ? `已按队内舒适步行节奏自动拆短单段路程，并在${areaHint}中段安排可坐下歇脚点。`
         : "兼顾作息差与平路轻松度，已自动过滤爬山与超长连续步行。",
     days: splitDays,
     allInputs,
@@ -735,7 +761,7 @@ export async function generatePlansForTrip(trip: Trip): Promise<Trip> {
     fitScore: preferTogetherFirst ? 95 : 88,
     fitSummary:
       strictestWalk !== null && strictestWalk <= 25
-        ? "全员同行且每段步行节奏平缓，中途专门预留湖边坐下歇脚点。"
+        ? `全员同行且每段步行节奏平缓，中途专门预留${areaHint}坐下歇脚点。`
         : "适合想全程一起行动、不追求赶早打卡的小队。",
     days: slowDays,
     allInputs,
@@ -823,25 +849,30 @@ export function swapMealStopInTrip(
   }
 
   const plan = trip.plans[planIdx];
-  let swappedName: string | null = null;
+  const swappedNames: string[] = [];
+  const safePool = [
+    `${trip.city}清淡自选分餐茶社（可备注忌口）`,
+    `${trip.city}家常分餐小馆（支持单点避开过敏原）`,
+    `${trip.city}现炒轻食家常菜（可单独避忌口）`,
+  ];
 
-  const nextDays: DayPlan[] = plan.days.map((d) => ({
+  const nextDays: DayPlan[] = plan.days.map((d, dIdx) => ({
     ...d,
     stops: d.stops.map((s) => {
-      const shouldSwap =
-        stopId
-          ? s.id === stopId
-          : s.category === "meal" &&
-            (s.dietarySuitability === "unverified" ||
-              s.dietarySuitability === "conflict") &&
-            s.mealStatus !== "swapped" &&
-            s.mealStatus !== "tbd";
-      if (!shouldSwap || swappedName) return s;
+      if (s.category !== "meal") return s;
+      const shouldSwap = stopId
+        ? s.id === stopId
+        : (s.dietarySuitability === "unverified" ||
+            s.dietarySuitability === "conflict") &&
+          s.mealStatus !== "swapped" &&
+          s.mealStatus !== "tbd";
+      if (!shouldSwap) return s;
 
-      swappedName = `${trip.city}清淡自选分餐茶社 / 可定制忌口家常馆（稳妥备选）`;
+      const replacement = safePool[dIdx % safePool.length];
+      swappedNames.push(replacement);
       return {
         ...s,
-        name: swappedName,
+        name: replacement,
         dietarySuitability: "ok",
         mealStatus: "swapped",
         openingStatus: "午市/晚市常规营业，支持提前告知忌口现做分餐",
@@ -851,7 +882,7 @@ export function swapMealStopInTrip(
     }),
   }));
 
-  if (!swappedName) {
+  if (swappedNames.length === 0) {
     return { ok: false, error: "当前方案没有需要更换的待核实餐厅。", trip };
   }
 
@@ -870,13 +901,21 @@ export function swapMealStopInTrip(
   const nextPlans = [...trip.plans];
   nextPlans[planIdx] = rebuilt;
 
+  const summaryName =
+    swappedNames.length === 1
+      ? swappedNames[0]
+      : `${swappedNames.length} 处稳妥可分餐备选餐厅`;
+
   const updated: Trip = {
     ...trip,
     plans: nextPlans,
     foxMood: "present",
-    foxMessage: `这顿换成了「${swappedName}」。具体能吃哪些菜，还要跟店里确认。`,
+    foxMessage:
+      swappedNames.length === 1
+        ? `这顿换成了「${swappedNames[0]}」，具体可点菜品出发前再和店里确认一下。`
+        : `已一次把本方案里 ${swappedNames.length} 顿待核实餐次全部换成支持分餐和备注忌口的稳妥备选，现在可以直接拍板了。`,
   };
-  return { ok: true, swappedStopName: swappedName, trip: updated };
+  return { ok: true, swappedStopName: summaryName, trip: updated };
 }
 
 /**
@@ -950,13 +989,46 @@ export async function answerGroupQuestion(
     return { answer: safeCheck, mood: "present" };
   }
 
-  const prompt = `你是朋友出游助手“知伴”。小队正在讨论${trip.city}的${trip.days}天方案。有成员在群里追问：“${question}”。请用40-80字自然、平实的口吻回答。严禁猜测或泄露任何成员的私密预算、体力或忌口，只从路线顺路程度、步行时长、歇脚点和消费区间说明。`;
+  const activePlan =
+    trip.plans.find((p) => p.id === trip.activePlanId) ?? trip.plans[0];
+  const scheduleBrief = activePlan
+    ? activePlan.days
+        .map(
+          (d) =>
+            `第${d.day}天：${d.stops
+              .map((s) => `${s.time.split("-")[0]?.trim() || ""} ${s.poiName || s.name}`)
+              .join(" → ")}`
+        )
+        .join("；")
+    : `${trip.city}${trip.days}天行程`;
+  const hotelBrief = trip.lodging?.hotelName
+    ? `已选住宿：${trip.lodging.hotelName}。`
+    : "尚未定最终酒店。";
+  const weatherBrief = trip.weatherSummary ? `天气参考：${trip.weatherSummary}。` : "";
+
+  const prompt = `你是朋友结伴出游助手“知伴”。小队正在看${trip.city}${trip.days}天的这份具体行程：${scheduleBrief}。${hotelBrief}${weatherBrief}现在有成员追问：“${question}”。请你严格结合上面这份真实行程里的站点名来回答（绝不能编造行程里没出现的景点，也不能把跨区远景点说成步行即达），用 50-95 字自然贴心、像靠谱朋友的口吻说明；严禁提及或猜测任何个人私密预算、步行上限或忌口数字。`;
   const res = await askZhida(prompt, "zhida-fast-1p5");
 
+  // 本地兜底也严格基于当前真实站点生成，绝不背诵脱节的通用模板
+  const firstDayStops = activePlan?.days[0]?.stops ?? [];
+  const afternoonStop =
+    firstDayStops.find((s) => /^1[3-7]:/.test(s.time) && s.category !== "meal") ??
+    firstDayStops[firstDayStops.length - 1];
+  const restOrFoodStop = firstDayStops.find(
+    (s) => s.category === "rest" || s.category === "meal"
+  );
+
+  let contextualFallback = `目前方案是围绕${scheduleBrief.slice(0, 68)}来排的，把同片区的点串在一起少绕路。如果有哪一站觉得远或累，直接跟我说，我马上给全队出两套备选。`;
+  if (/走不动|累|体力|步行/.test(question)) {
+    contextualFallback = afternoonStop
+      ? `要是走到「${afternoonStop.poiName || afternoonStop.name}」前后觉得累，可以直接在「旅途中」点调整，把下午改成附近茶室/室内歇脚，或者想歇的先坐下、想逛的继续走，傍晚再碰头。`
+      : `走到半程要是觉得累，随时点「旅途中」发起调整，可以全队减站歇脚，也可以短暂分头、晚饭再碰头。`;
+  } else if (/为什么|下午|安排|怎么选/.test(question) && afternoonStop) {
+    contextualFallback = `下午排「${afternoonStop.poiName || afternoonStop.name}」是顺着上午和午饭${restOrFoodStop ? `（${restOrFoodStop.poiName || restOrFoodStop.name}）` : ""}的节奏衔接的${afternoonStop.restNote ? `，${afternoonStop.restNote}` : ""}；如果大家现场想换室内或少走一点，随时可调。`;
+  }
+
   const rawAnswer =
-    res.ok && res.text
-      ? res.text.slice(0, 180)
-      : "这几套路线都尽量把单段步行压短、沿途留足了能坐下歇脚的地方，吃饭也是丰俭由人。如果有具体想换的一站，直接跟我说就行。";
+    res.ok && res.text ? res.text.slice(0, 200) : contextualFallback;
 
   return {
     answer: sanitizeGroupMessage(rawAnswer, trip),
@@ -1251,148 +1323,305 @@ export function createChangeProposal(
     .map((d) => d.day);
 
   const isRain = params.scenario.includes("雨");
+  const isHangzhou = trip.city.includes("杭州");
   const targetDayNum = check.allowedTargetDays[0] ?? trip.currentTripDay;
   const origTargetDay =
     activePlan.days.find((d) => d.day === targetDayNum) ?? activePlan.days[0];
   const oldMeetTime = origTargetDay?.meetTime || "12:00";
   const oldMeetPlace = origTargetDay?.meetPlace || `${trip.city}核心集合点`;
 
-  // 保留原午饭站点（午饭地点和集合时间尽量照旧，只调整下午步行路段！）
-  const existingMeal = origTargetDay?.stops.find((s) => s.category === "meal");
-  const lunchPreserved: PlanStop = existingMeal ?? {
-    id: `prop-lunch-${Date.now()}`,
-    time: "12:00 - 13:30",
-    name: `${trip.city}原定午饭地点（位置与集合时间照旧）`,
-    category: "meal",
-    walkMinutes: 8,
-    walkStatus: "ok",
-    estimatedCostPerPerson: 45,
-    openingStatus: null,
-    dietarySuitability: "ok",
-    tags: ["平路", "美食"],
-    zhihuTip: "保持原定午饭地点和集合时间，减少临时变动成本。",
-    sourceUrl: null,
-    sourceTitle: null,
-  };
+  // 按每一天各自的片区上下文与当前实际原站点生成真正有差异的替代安排，严禁左右两栏内容雷同
+  const cityProfile = getCityCoreProfile(trip.city);
+  const scenarioText = `${params.scenario} ${params.note || ""}`;
+  const wantsFoodSlow = /吃|美食|逛吃|小吃/.test(scenarioText);
 
-  // === 选项 ①：全员一起改轻松（午饭和集合时间照旧，只把下午步行缩减/进室内） ===
-  const relaxedAfternoon: PlanStop[] = isRain
-    ? [
+  const buildRelaxedAfternoonForDay = (
+    d: DayPlan,
+    dayAfternoon: PlanStop[]
+  ): PlanStop[] => {
+    const isCanalDay = isHangzhou && (d.day === 2 || d.theme.includes("运河"));
+    const isXixiDay =
+      isHangzhou &&
+      (d.day === 3 || d.theme.includes("西溪") || d.theme.includes("茶村"));
+    const ts = `${Date.now()}-d${d.day}`;
+    const origSignature = dayAfternoon.map((s) => s.name).join(" ");
+    const alreadyHasTeaOrRest = /茶室|茶馆|茶院|咖啡|歇脚|短逛/.test(origSignature);
+    const alreadyHasIndoor = /博物馆|美术馆|展馆|室内|书店/.test(origSignature);
+
+    if (isRain) {
+      // 按天数区分室内避雨备选，避免第 1 天与第 2 天替换成完全一样的文案
+      const indoorName = alreadyHasIndoor
+        ? `${trip.city}附近室内商场 / 书店喝热饮歇脚（避雨免折腾）`
+        : isCanalDay
+          ? "运河手工艺活态馆 / 桥西室内茶空间避雨慢逛"
+          : isHangzhou
+            ? d.day % 2 === 1
+              ? "南山路美术馆 / 西湖室内茶馆避雨慢逛"
+              : "湖滨银泰室内逛吃 + 独立书店避雨歇脚"
+            : d.day % 2 === 1 && cityProfile
+              ? `${cityProfile.indoorSpot.name}（室内避雨看展）`
+              : `${trip.city}主城室内文创书店 / 商圈热茶避雨慢逛`;
+      return [
         {
-          id: `prop-all-rain-${Date.now()}`,
+          id: `prop-all-rain-${ts}`,
           time: "14:00 - 16:30",
-          name: `${trip.city}室内博物馆 / 临湖茶馆避雨慢逛（步行约 8 分钟）`,
+          name: indoorName,
           category: "indoor",
           walkMinutes: 8,
           walkStatus: "ok",
           estimatedCostPerPerson: 30,
           openingStatus: "多数展馆周一闭馆，出发前核对",
           dietarySuitability: "ok",
+          poi:
+            !alreadyHasIndoor && d.day % 2 === 1 && cityProfile
+              ? {
+                  id: `indoor-${trip.city}-d${d.day}`,
+                  name: cityProfile.indoorSpot.name,
+                  location: cityProfile.indoorSpot.location,
+                  cityname: trip.city,
+                }
+              : d.stops.find((s) => s.poi)?.poi,
+          poiName:
+            !alreadyHasIndoor && d.day % 2 === 1 && cityProfile
+              ? cityProfile.indoorSpot.name
+              : undefined,
           restNote: "全程室内有座位，不淋雨且步行大幅减少",
           tags: ["室内", "平路", "歇脚"],
-          zhihuTip: "午饭照旧，下午直接切进室内喝茶看展，全员轻松度过雨天。",
-          sourceUrl: null,
-          sourceTitle: null,
-        },
-      ]
-    : [
-        {
-          id: `prop-all-easy-1-${Date.now()}`,
-          time: "14:00 - 15:30",
-          name: "湖畔树荫茶座 / 带院子咖啡馆坐着歇脚聊天",
-          category: "rest",
-          walkMinutes: 10,
-          walkStatus: "ok",
-          estimatedCostPerPerson: 35,
-          openingStatus: "下午常规营业",
-          dietarySuitability: "ok",
-          restNote: "全员把下午长步行改成坐下喝茶聊天，省力不赶场",
-          tags: ["平路", "省体力", "歇脚"],
-          zhihuTip: "午饭地点和集合时间不变，下午少走一大段，留出时间聊天歇脚。",
-          sourceUrl: null,
-          sourceTitle: null,
-        },
-        {
-          id: `prop-all-easy-2-${Date.now()}`,
-          time: "15:45 - 16:45",
-          name: "就近湖岸平路短逛 15 分钟 + 顺路吃晚饭",
-          category: "sight",
-          walkMinutes: 15,
-          walkStatus: "ok",
-          estimatedCostPerPerson: 0,
-          openingStatus: "全天开放",
-          dietarySuitability: "ok",
-          tags: ["平路"],
-          zhihuTip: "走一小段平路吹吹风收尾，不硬撑。",
+          zhihuTip: "午饭照旧，下午直接切进室内避雨歇脚，节奏更轻松。",
           sourceUrl: null,
           sourceTitle: null,
         },
       ];
+    }
+
+    if (wantsFoodSlow) {
+      const diningHub =
+        cityProfile?.diningDistricts[0]?.name ?? `${trip.city}主城特色小吃街与商圈`;
+      return [
+        {
+          id: `prop-all-food-${ts}`,
+          time: "14:30 - 17:00",
+          name: `${diningHub}慢逛打卡 + 甜品茶歇`,
+          category: "rest",
+          walkMinutes: 10,
+          walkStatus: "ok",
+          estimatedCostPerPerson: 40,
+          openingStatus: "下午常规营业",
+          dietarySuitability: "ok",
+          restNote: "边逛边吃不赶景点，走累了随时进店坐下",
+          tags: ["顺路美食圈", "平路", "歇脚"],
+          zhihuTip: "把下午步行景点换成轻松逛吃，大家看心情挑喜欢的甜品和小吃。",
+          sourceUrl: null,
+          sourceTitle: null,
+        },
+      ];
+    }
+
+    // 若原下午已经是茶室/歇脚轻松版，进一步实质减负：改为室内轻逛或提前自由活动/回酒店午休，绝不生成与原路段一模一样的文字
+    if (alreadyHasTeaOrRest) {
+      const secondStageName = !alreadyHasIndoor
+        ? cityProfile
+          ? `精简下午路段：仅轻逛 ${cityProfile.indoorSpot.name}（其余时间自由休息）`
+          : `精简下午路段：改去${trip.city}室内书店/文创空间吹空调歇脚`
+        : "取消下午固定景点：回酒店午休或就近自由活动，17:30 再碰头吃晚饭";
+      return [
+        {
+          id: `prop-all-ultralight-${ts}`,
+          time: "14:30 - 16:30",
+          name: secondStageName,
+          category: "indoor",
+          walkMinutes: 6,
+          walkStatus: "ok",
+          estimatedCostPerPerson: 0,
+          openingStatus: "弹性时间，随时可回住处休息",
+          dietarySuitability: "ok",
+          restNote: "比原先进一步减负，不再安排多段步行转场",
+          tags: ["省体力", "室内", "自由活动"],
+          zhihuTip: "原下午已偏轻松，本次改为更彻底的减负方案，留足午休与自由时间。",
+          sourceUrl: null,
+          sourceTitle: null,
+        },
+      ];
+    }
+
+    const restName = isCanalDay
+      ? "小河直街临河老茶馆 / 桥西院子茶室坐着歇脚聊天"
+      : isXixiDay
+        ? "茅家埠茶院树荫品茶歇脚（少走路慢收尾）"
+        : isHangzhou
+          ? "湖畔树荫茶座 / 南山路带院子茶室坐着歇脚聊天"
+          : `${trip.city}主城舒适茶室 / 独立书店坐着歇脚聊天`;
+    const shortStrollName = isCanalDay
+      ? "运河河岸平路短逛 15 分钟 + 顺路吃晚饭"
+      : isXixiDay
+        ? "湿地木栈道短逛 15 分钟 + 轻松返程"
+        : isHangzhou
+          ? "就近湖岸平路短逛 15 分钟 + 顺路吃晚饭"
+          : `${trip.city}附近平路街区短逛 15 分钟 + 商圈晚饭`;
+
+    const anchorPoi =
+      d.stops.find((s) => s.category === "meal" && s.poi)?.poi ??
+      d.stops.find((s) => s.poi)?.poi;
+
+    const candidate: PlanStop[] = [
+      {
+        id: `prop-all-easy-1-${ts}`,
+        time: "14:00 - 15:30",
+        name: restName,
+        category: "rest",
+        walkMinutes: 10,
+        walkStatus: "ok",
+        estimatedCostPerPerson: 35,
+        openingStatus: "下午常规营业",
+        dietarySuitability: "ok",
+        poi: anchorPoi ? { ...anchorPoi, id: `${anchorPoi.id}-tea-${d.day}` } : undefined,
+        restNote: "把下午长步行改成坐下喝茶聊天，省力不赶场",
+        tags: ["平路", "省体力", "歇脚"],
+        zhihuTip: "午饭和集合时间不变，下午少走一大段，留出时间聊天歇脚。",
+        sourceUrl: null,
+        sourceTitle: null,
+      },
+      {
+        id: `prop-all-easy-2-${ts}`,
+        time: "15:45 - 16:45",
+        name: shortStrollName,
+        category: "sight",
+        walkMinutes: 15,
+        walkStatus: "ok",
+        estimatedCostPerPerson: 0,
+        openingStatus: "全天开放",
+        dietarySuitability: "ok",
+        poi: anchorPoi ? { ...anchorPoi, id: `${anchorPoi.id}-stroll-${d.day}` } : undefined,
+        tags: ["平路"],
+        zhihuTip: "走一小段平路吹吹风收尾，不硬撑。",
+        sourceUrl: null,
+        sourceTitle: null,
+      },
+    ];
+
+    // 最终 Diff 兜底：若仍与原路段同名，强制切换为弹性自由活动
+    const sameAsBefore =
+      dayAfternoon.length === candidate.length &&
+      dayAfternoon.every((s, idx) => s.name === candidate[idx]?.name);
+    if (sameAsBefore) {
+      return [
+        {
+          id: `prop-all-free-${ts}`,
+          time: "14:00 - 17:00",
+          name: "下午转为弹性自由活动（可回住处午休或就近逛商场），17:30 碰头晚饭",
+          category: "rest",
+          walkMinutes: 5,
+          walkStatus: "ok",
+          estimatedCostPerPerson: 0,
+          openingStatus: "自由安排",
+          dietarySuitability: "ok",
+          restNote: "彻底省去下午奔波，晚饭前再轻松汇合",
+          tags: ["自由活动", "省体力"],
+          zhihuTip: "把下午清空给大家自由休息，傍晚再一起吃顿好的。",
+          sourceUrl: null,
+          sourceTitle: null,
+        },
+      ];
+    }
+
+    return candidate;
+  };
+
+  const buildSplitStopForDay = (d: DayPlan, dayAfternoon: PlanStop[]): PlanStop => {
+    const isCanalDay = isHangzhou && (d.day === 2 || d.theme.includes("运河"));
+    const areaLabel = isCanalDay
+      ? "运河老街茶铺"
+      : isHangzhou
+        ? "湖畔树荫茶座"
+        : `${trip.city}附近茶室 / 咖啡馆`;
+    const dayMeetPlace = d.meetPlace || oldMeetPlace;
+    return {
+      id: `prop-split-1-${Date.now()}-d${d.day}`,
+      time: "14:00 - 16:30",
+      name: `下午分段兼顾：想歇脚的坐${areaLabel}，想走的继续按原路线逛`,
+      category: "rest",
+      walkMinutes: 12,
+      walkStatus: "ok",
+      estimatedCostPerPerson: 30,
+      openingStatus: "茶座与原定路线均正常开放",
+      dietarySuitability: "ok",
+      morningSplitDetail: {
+        earlyPlan:
+          dayAfternoon.length > 0
+            ? `继续步行组：照原计划走完「${dayAfternoon.map((s) => s.name).join(" → ")}」`
+            : `继续步行组：按原定片区把下午风景完整逛完`,
+        latePlan: `歇脚组：午饭后直接去附近${areaLabel}坐着喝茶休息，不勉强走路`,
+        meetupTime: "16:30",
+        meetupPlace: `${dayMeetPlace} 附近咖啡馆 / 晚餐点准时汇合`,
+      },
+      restNote: "想走路的不被砍行程，累了的不用硬撑，16:30 准时碰头一起吃晚饭",
+      tags: ["平路", "歇脚", "可分头"],
+      zhihuTip: "兼顾体力不同的朋友：谁都不委屈，也不用一方迁就另一方。",
+      sourceUrl: null,
+      sourceTitle: null,
+    };
+  };
+
+  const allRemovedForChoice1: Array<{ day: number; time: string; name: string }> = [];
+  const allAddedForChoice1: Array<{ day: number; time: string; name: string }> = [];
+  const allAddedForChoice2: Array<{ day: number; time: string; name: string }> = [];
 
   const allRelaxedDays = activePlan.days.map((d) => {
     if (d.day < trip.currentTripDay) return { ...d, locked: true };
     if (!check.allowedTargetDays.includes(d.day)) return d;
+    const dayMeal = d.stops.find((s) => s.category === "meal");
     const morningStops = d.stops.filter(
-      (s) => s.id !== lunchPreserved.id && /^0[6-9]|^1[0-1]/.test(s.time)
+      (s) => s.id !== dayMeal?.id && /^0[6-9]|^1[0-1]/.test(s.time)
     );
+    const dayAfternoon = d.stops.filter(
+      (s) => s.id !== dayMeal?.id && !/^0[6-9]|^1[0-1]/.test(s.time)
+    );
+    const relaxedStops = buildRelaxedAfternoonForDay(d, dayAfternoon);
+    for (const s of dayAfternoon) {
+      allRemovedForChoice1.push({ day: d.day, time: s.time, name: s.name });
+    }
+    for (const s of relaxedStops) {
+      allAddedForChoice1.push({ day: d.day, time: s.time, name: s.name });
+    }
     return {
       ...d,
       locked: false,
       theme: `${d.theme.replace(/（.*）$/, "")}（全员轻松版）`,
-      stops: [...morningStops, lunchPreserved, ...relaxedAfternoon],
+      stops: [
+        ...morningStops,
+        ...(dayMeal ? [dayMeal] : []),
+        ...relaxedStops,
+      ],
     };
   });
-
-  // === 选项 ②：分段兼顾（想歇脚的在湖边茶座休息，想继续走的按原计划走完，16:30 准点汇合！） ===
-  const origAfternoon = (origTargetDay?.stops ?? []).filter(
-    (s) => s.id !== lunchPreserved.id && !/^0[6-9]|^1[0-1]/.test(s.time)
-  );
-  const splitStop: PlanStop = {
-    id: `prop-split-1-${Date.now()}`,
-    time: "14:00 - 16:30",
-    name: "下午分段兼顾：想歇脚的坐湖畔茶座，想走的继续按原路线逛湖",
-    category: "rest",
-    walkMinutes: 12,
-    walkStatus: "ok",
-    estimatedCostPerPerson: 30,
-    openingStatus: "茶座与沿湖步道均开放",
-    dietarySuitability: "ok",
-    morningSplitDetail: {
-      earlyPlan:
-        origAfternoon.length > 0
-          ? `继续步行组：照原计划走完「${origAfternoon.map((s) => s.name).join(" → ")}」`
-          : `继续步行组：按原定湖岸线把 1–2 小时风景完整逛完`,
-      latePlan:
-        "歇脚组：午饭后直接去附近湖畔树荫茶座 / 南山路咖啡馆坐着喝茶休息，不勉强走路",
-      meetupTime: "16:30",
-      meetupPlace: `${oldMeetPlace} 附近咖啡馆 / 晚餐点准时汇合`,
-    },
-    restNote: "想走路的不被砍行程，累了的不用硬撑，16:30 准时碰头一起吃晚饭",
-    tags: ["平路", "歇脚", "可分头"],
-    zhihuTip: "兼顾体力不同的朋友：谁都不委屈，也不用一方迁就另一方。",
-    sourceUrl: null,
-    sourceTitle: null,
-  };
 
   const splitDays = activePlan.days.map((d) => {
     if (d.day < trip.currentTripDay) return { ...d, locked: true };
     if (!check.allowedTargetDays.includes(d.day)) return d;
+    const dayMeal = d.stops.find((s) => s.category === "meal");
     const morningStops = d.stops.filter(
-      (s) => s.id !== lunchPreserved.id && /^0[6-9]|^1[0-1]/.test(s.time)
+      (s) => s.id !== dayMeal?.id && /^0[6-9]|^1[0-1]/.test(s.time)
     );
+    const dayAfternoon = d.stops.filter(
+      (s) => s.id !== dayMeal?.id && !/^0[6-9]|^1[0-1]/.test(s.time)
+    );
+    const splitStop = buildSplitStopForDay(d, dayAfternoon);
+    allAddedForChoice2.push({
+      day: d.day,
+      time: splitStop.time,
+      name: splitStop.name,
+    });
     return {
       ...d,
       locked: false,
       theme: `${d.theme.replace(/（.*）$/, "")}（下午分段兼顾 · 16:30 汇合）`,
-      stops: [...morningStops, lunchPreserved, splitStop],
+      stops: [
+        ...morningStops,
+        ...(dayMeal ? [dayMeal] : []),
+        splitStop,
+      ],
     };
   });
-
-  const removedAfternoon = origAfternoon.map((s) => ({
-    day: targetDayNum,
-    time: s.time,
-    name: s.name,
-  }));
 
   const choice1: ProposalChoiceOption = {
     id: "all_relaxed",
@@ -1402,12 +1631,8 @@ export function createChangeProposal(
     meetPlace: oldMeetPlace,
     meetupTimeChanged: false,
     oldMeetupTime: oldMeetTime,
-    removedStops: removedAfternoon,
-    addedStops: relaxedAfternoon.map((s) => ({
-      day: targetDayNum,
-      time: s.time,
-      name: s.name,
-    })),
+    removedStops: allRemovedForChoice1,
+    addedStops: allAddedForChoice1,
     summary: `仅调整第 ${check.allowedTargetDays.join("、")} 天下午，午饭与集合时间（${oldMeetTime}）照旧。`,
     updatedDays: allRelaxedDays,
   };
@@ -1421,14 +1646,8 @@ export function createChangeProposal(
     meetupTimeChanged: false,
     oldMeetupTime: oldMeetTime,
     removedStops: [],
-    addedStops: [
-      {
-        day: targetDayNum,
-        time: "14:00 - 16:30",
-        name: "歇脚组坐湖畔茶座 / 步行组按原计划逛湖，16:30 准点汇合",
-      },
-    ],
-    summary: `午饭与上午集合时间（${oldMeetTime}）不变；原步行路线保留不砍，16:30 汇合吃晚饭。`,
+    addedStops: allAddedForChoice2,
+    summary: `午饭与上午集合时间（${oldMeetTime}）不变；原步行路线完整保留不砍，16:30 汇合吃晚饭。`,
     updatedDays: splitDays,
   };
 
@@ -1437,7 +1656,7 @@ export function createChangeProposal(
     baseRevision: trip.revision,
     createdAt: new Date().toISOString(),
     proposerId: params.proposerId,
-    proposerName: params.isGentleRelay ? "队内成员（由知伴代转达）" : params.proposerName,
+    proposerName: params.isGentleRelay ? "由知伴代为提出" : params.proposerName,
     isGentleRelay: params.isGentleRelay,
     scenario: params.scenario,
     note: params.note,

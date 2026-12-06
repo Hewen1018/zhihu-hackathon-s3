@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getTripById, saveTrip } from "@/lib/store";
 import { resolveTripActor } from "@/lib/session";
-import { amap, anchor, km, locate } from "@/lib/travelLookup";
+import { amap, km, resolveStopPoi } from "@/lib/travelLookup";
 import type { MapPlace, JourneyLeg } from "@/lib/atlas";
 
 const args = z.object({
@@ -11,6 +11,7 @@ const args = z.object({
   text: z.string().max(80).optional(),
   hotel: z.string().max(40).optional(),
   index: z.number().int().nonnegative().default(0),
+  fromIndex: z.number().int().nonnegative().optional(),
   cap: z.number().nonnegative().optional(),
   quotes: z
     .array(z.object({ id: z.string().max(40), total: z.number().positive() }))
@@ -60,7 +61,7 @@ export async function POST(
   const city = trip.city,
     booked = trip.bookedHotel ?? null;
   const stopPlace = async (s: (typeof day.stops)[number]) => {
-    const p = s.poi ?? (await locate(city, anchor(s)));
+    const p = await resolveStopPoi(city, s);
     return p
       ? {
           id: p.id,
@@ -188,7 +189,10 @@ export async function POST(
       });
     }
     const target = day.stops[q.index],
-      prev = day.stops[q.index - 1];
+      prev =
+        q.fromIndex !== undefined
+          ? day.stops[q.fromIndex]
+          : day.stops[q.index - 1];
     if (!target || (!q.fromHotel && !prev))
       return Response.json({ error: "请选择具体的目的站。" });
     // 没订酒店也不该卡住行程：改用当天景点的重心作为"临时出发点"来估算，
@@ -223,6 +227,34 @@ export async function POST(
       }
     }
     const to = await stopPlace(target);
+    const isFlexibleNearby =
+      target.category === "rest" ||
+      prev?.category === "rest" ||
+      /就近|附近|自由活动|歇脚|短逛|茶室|茶馆/.test(`${target.name} ${prev?.name ?? ""}`);
+    if ((!to || !from) && isFlexibleNearby) {
+      const hhFlex = target.time.match(/(\d\d):(\d\d)/);
+      const arrFlex = hhFlex ? +hhFlex[1] * 60 + +hhFlex[2] : 14 * 60;
+      const departFlex = arrFlex - q.buffer - 5;
+      return Response.json({
+        leg: {
+          mode: "同片区就近步行",
+          minutes: 5,
+          walk: 320,
+          cost: 0,
+          leave: time(departFlex),
+          arrival: time(departFlex + 5),
+          buffer: q.buffer,
+          from: from?.name || prev?.poiName || prev?.name || "上一站片区",
+          to: to?.name || target.poiName || target.name,
+          paths: [],
+        },
+        tip: "这一段就在上一站同片区附近，步行约 5 分钟即可落座歇脚。",
+        suggestLeave: time(departFlex),
+        estimatedOrigin: null,
+        notice: "",
+        checkedAt: new Date().toISOString(),
+      });
+    }
     if (!to)
       return Response.json({ error: "目的地的具体位置还没定位到，稍后再试。" });
     if (!from)
@@ -282,149 +314,191 @@ export async function POST(
         paths: paths.filter((p) => typeof p === "string" && p.length > 0),
       });
     };
-    const w = (await amap("direction/walking", common).catch(() => null))?.route
-      ?.paths?.[0];
-    type Step = { polyline: string };
-    if (w?.duration && Math.ceil(w.duration / 60) <= walkMax)
-      add(
-        "步行",
-        Math.ceil(w.duration / 60),
-        Number(w.distance),
-        0,
-        (w.steps ?? []).map((s: Step) => s.polyline),
+    const straightKm = km(from.location, to.location);
+    if (straightKm < 0.35) {
+      const approxMeters = Math.max(80, Math.round(straightKm * 1250));
+      const approxMins = Math.max(2, Math.round((approxMeters / 70)));
+      add("同片区步行即达", approxMins, approxMeters, 0, []);
+    } else {
+      const w = (await amap("direction/walking", common).catch(() => null))?.route
+        ?.paths?.[0];
+      type Step = { polyline: string };
+      const walkMins = w?.duration ? Math.max(1, Math.ceil(Number(w.duration) / 60)) : 0;
+      if (walkMins > 0 && (walkMins <= walkMax || walkMins <= 12)) {
+        add(
+          walkMins <= 8 ? "步行直达" : "步行",
+          walkMins,
+          Math.max(50, Number(w.distance) || 0),
+          0,
+          (w.steps ?? []).map((s: Step) => s.polyline),
+        );
+      }
+      const transit = async (start: number) => {
+        const travelDate = new Date(date);
+        if (start < 0) travelDate.setUTCDate(travelDate.getUTCDate() - 1);
+        return (
+          (
+            await amap("direction/transit/integrated", {
+              ...common,
+              city,
+              strategy: "0",
+              date: travelDate.toISOString().slice(0, 10),
+              time: time(start).slice(-5),
+            })
+          )?.route?.transits ?? []
+        );
+      };
+      const trial = await transit(arrival - q.buffer - 30).catch(() => []);
+      const estimate = trial.find(
+        (r: { duration: string }) => Number(r.duration) > 0,
       );
-    const transit = async (start: number) => {
-      const travelDate = new Date(date);
-      if (start < 0) travelDate.setUTCDate(travelDate.getUTCDate() - 1);
-      return (
-        (
-          await amap("direction/transit/integrated", {
-            ...common,
-            city,
-            strategy: "0",
-            date: travelDate.toISOString().slice(0, 10),
-            time: time(start).slice(-5),
-          })
-        )?.route?.transits ?? []
-      );
-    };
-    const trial = await transit(arrival - q.buffer - 30).catch(() => []);
-    const estimate = trial.find(
-      (r: { duration: string }) => Number(r.duration) > 0,
-    );
-    if (estimate) {
-      const departure = arrival - q.buffer - Math.ceil(estimate.duration / 60);
-      for (const r of await transit(departure).catch(() => [])) {
-        const duration = Math.ceil(Number(r.duration) / 60);
-        if (
-          departure + duration > arrival - q.buffer ||
-          typeof r.cost !== "string" ||
-          !r.cost.trim() ||
-          !r.walking_distance
-        )
-          continue;
-        if (
-          Number.isFinite(walkMax) &&
-          r.segments.some(
-            (s: { walking?: { duration?: string } }) =>
-              !s.walking?.duration || Number(s.walking.duration) > walkMax * 60,
+      if (estimate) {
+        const estDuration = Math.max(1, Math.ceil(Number(estimate.duration) / 60));
+        const departure = arrival - q.buffer - estDuration;
+        const candidates = await transit(departure).catch(() => []);
+        const pool = candidates.length ? candidates : trial;
+        for (const r of pool) {
+          const duration = Math.max(1, Math.ceil(Number(r.duration) / 60));
+          const rawCost =
+            typeof r.cost === "string" && r.cost.trim() ? Number(r.cost) : 2;
+          const transitUnitCost =
+            Number.isFinite(rawCost) && rawCost >= 0 ? rawCost : 2;
+          const walkDist = Number(r.walking_distance);
+          const safeWalkDist =
+            Number.isFinite(walkDist) && walkDist >= 0 ? walkDist : 0;
+          if (
+            Number.isFinite(walkMax) &&
+            Array.isArray(r.segments) &&
+            r.segments.some(
+              (s: { walking?: { duration?: string } | unknown[] }) => {
+                if (!s.walking || Array.isArray(s.walking)) return false;
+                const dSec = Number(s.walking.duration);
+                return Number.isFinite(dSec) && dSec > walkMax * 60;
+              },
+            )
           )
-        )
-          continue;
-        // 逐段拼出"坐几路 · 坐几站 · 在哪上车/下车"，方便直接念给用户听
-        type BusLine = {
-          name?: string;
-          via_num?: string;
-          via_stops?: unknown[];
-          departure_stop?: { name?: string };
-          arrival_stop?: { name?: string };
-        };
-        type Seg = {
-          bus?: { buslines?: BusLine[] };
-          walking?: { distance?: string };
-          railway?: {
+            continue;
+          // 逐段拼出"坐几路 · 坐几站 · 在哪上车/下车"，方便直接念给用户听
+          type BusLine = {
             name?: string;
+            via_num?: string;
+            via_stops?: unknown[];
             departure_stop?: { name?: string };
             arrival_stop?: { name?: string };
           };
-        };
-        const names = r.segments
-          .map((s: Seg) => {
-            const line = s.bus?.buslines?.[0];
-            if (line?.name) {
-              // 站数优先取 via_num；高德偶尔返回 0，此时用 via_stops 的条数兜底
-              const listed = Number(line.via_num);
-              const stops =
-                Number.isFinite(listed) && listed > 0
-                  ? listed
-                  : Array.isArray(line.via_stops) && line.via_stops.length > 0
-                    ? line.via_stops.length - 1
-                    : 0;
-              // 上下车站名挂在 buslines[0] 内，而非 segment.bus 上
-              const board = line.departure_stop?.name;
-              const alight = line.arrival_stop?.name;
-              // 线路名里的"（白堤--吴山广场总站）"对用户是噪音，去掉再念更清楚。
-              // 高德会给出嵌套括号（如"7路(城站火车站(地铁A1口)--灵隐)"），
-              // 所以从末尾向外找配对括号，只要括号内含"起--终"式区间就整段剥掉，直到稳定。
-              let clean = line.name;
-              for (let guard = 0; guard < 6; guard++) {
-                let depth = 0,
-                  end = -1,
-                  start = -1;
-                for (let i = clean.length - 1; i >= 0; i--) {
-                  const ch = clean[i];
-                  if (ch === ")" || ch === "）") {
-                    if (depth === 0) end = i;
-                    depth++;
-                  } else if (ch === "(" || ch === "（") {
-                    depth--;
-                    if (depth === 0 && end >= 0) {
-                      start = i;
-                      break;
+          type Seg = {
+            bus?: { buslines?: BusLine[] };
+            walking?: { distance?: string } | unknown[];
+            railway?: {
+              name?: string;
+              departure_stop?: { name?: string };
+              arrival_stop?: { name?: string };
+            };
+          };
+          const names = (Array.isArray(r.segments) ? r.segments : [])
+            .map((s: Seg) => {
+              const line = s.bus?.buslines?.[0];
+              if (line?.name) {
+                const listed = Number(line.via_num);
+                const stops =
+                  Number.isFinite(listed) && listed > 0
+                    ? listed
+                    : Array.isArray(line.via_stops) && line.via_stops.length > 0
+                      ? line.via_stops.length - 1
+                      : 0;
+                const board = line.departure_stop?.name;
+                const alight = line.arrival_stop?.name;
+                let clean = line.name;
+                for (let guard = 0; guard < 6; guard++) {
+                  let depth = 0,
+                    end = -1,
+                    start = -1;
+                  for (let i = clean.length - 1; i >= 0; i--) {
+                    const ch = clean[i];
+                    if (ch === ")" || ch === "）") {
+                      if (depth === 0) end = i;
+                      depth++;
+                    } else if (ch === "(" || ch === "（") {
+                      depth--;
+                      if (depth === 0 && end >= 0) {
+                        start = i;
+                        break;
+                      }
                     }
                   }
+                  if (start < 0 || end < 0) break;
+                  if (!/--|—|–/.test(clean.slice(start + 1, end))) break;
+                  clean = (clean.slice(0, start) + clean.slice(end + 1)).trim();
                 }
-                if (start < 0 || end < 0) break;
-                if (!/--|—|–/.test(clean.slice(start + 1, end))) break;
-                clean = (clean.slice(0, start) + clean.slice(end + 1)).trim();
+                clean = clean.replace(/[（(]\s*[)）]/g, "").trim();
+                const parts = [clean || line.name];
+                if (stops > 0) parts.push(`坐 ${stops} 站`);
+                if (board && alight && board !== alight)
+                  parts.push(`${board} 上车，${alight} 下车`);
+                else if (board) parts.push(`${board} 上车`);
+                return parts.join("，");
               }
-              clean = clean.replace(/[（(]\s*[)）]/g, "").trim();
-              const parts = [clean || line.name];
-              if (stops > 0) parts.push(`坐 ${stops} 站`);
-              if (board && alight && board !== alight)
-                parts.push(`${board} 上车，${alight} 下车`);
-              else if (board) parts.push(`${board} 上车`);
-              return parts.join("，");
-            }
-            if (s.railway?.name) {
-              const depart = s.railway.departure_stop?.name;
-              const arrive = s.railway.arrival_stop?.name;
-              return depart && arrive
-                ? `${s.railway.name}（${depart} → ${arrive}）`
-                : s.railway.name;
-            }
-            const walkKm = Number(s.walking?.distance);
-            return Number.isFinite(walkKm) && walkKm > 0
-              ? `步行约 ${Math.round(walkKm)} 米`
-              : "";
-          })
-          .filter(Boolean);
-        const paths = r.segments.flatMap(
-          (s: { walking?: { steps?: Step[] }; bus?: { buslines?: Step[] } }) =>
-            [
-              ...(s.walking?.steps ?? []).map((step) => step.polyline),
-              s.bus?.buslines?.[0]?.polyline,
-            ].filter(Boolean),
-        );
-        if (names.length)
-          add(
-            names.join(" → "),
-            duration,
-            Number(r.walking_distance),
-            Number(r.cost) * trip.expectedCount,
-            paths,
-            departure,
+              if (s.railway?.name) {
+                const depart = s.railway.departure_stop?.name;
+                const arrive = s.railway.arrival_stop?.name;
+                return depart && arrive
+                  ? `${s.railway.name}（${depart} → ${arrive}）`
+                  : s.railway.name;
+              }
+              if (s.walking && !Array.isArray(s.walking)) {
+                const walkKm = Number(s.walking.distance);
+                return Number.isFinite(walkKm) && walkKm > 0
+                  ? `步行约 ${Math.round(walkKm)} 米`
+                  : "";
+              }
+              return "";
+            })
+            .filter(Boolean);
+          const paths = (Array.isArray(r.segments) ? r.segments : []).flatMap(
+            (s: { walking?: { steps?: Step[] } | unknown[]; bus?: { buslines?: Step[] } }) =>
+              [
+                ...(!Array.isArray(s.walking) ? (s.walking?.steps ?? []) : []).map(
+                  (step) => step.polyline,
+                ),
+                s.bus?.buslines?.[0]?.polyline,
+              ].filter(Boolean),
           );
+          if (names.length)
+            add(
+              names.join(" → "),
+              duration,
+              safeWalkDist,
+              transitUnitCost * trip.expectedCount,
+              paths,
+              arrival - q.buffer - duration,
+            );
+        }
+      }
+
+      // 若因步行上限过严或跨片区暂未匹配到直达公交，自动补上打车/网约车方案，避免出现空白“现场导航为准”
+      if (options.length === 0) {
+        const drive = (await amap("direction/driving", common).catch(() => null))
+          ?.route?.paths?.[0];
+        const driveMins = drive?.duration
+          ? Math.max(5, Math.ceil(Number(drive.duration) / 60))
+          : Math.max(6, Math.round(straightKm * 1.3 * 3.1));
+        const driveKm = drive?.distance
+          ? Number(drive.distance) / 1000
+          : straightKm * 1.3;
+        const estTaxiCost = Math.max(
+          13,
+          Math.round(13 + Math.max(0, driveKm - 3) * 2.8),
+        );
+        add(
+          Number.isFinite(walkMax) && walkMax <= 25
+            ? "建议打车（控步行）"
+            : "打车/网约车",
+          driveMins,
+          60,
+          estTaxiCost,
+          [],
+          arrival - q.buffer - driveMins,
+        );
       }
     }
     options.sort((a, b) => a.minutes - b.minutes || a.walk - b.walk);

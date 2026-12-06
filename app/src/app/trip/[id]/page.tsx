@@ -144,8 +144,9 @@ export default function TripWorkspacePage() {
     message: string;
   } | null>(null);
 
-  // 共同方案交互状态（先看摘要，按需展开逐站路线明细）
+  // 共同方案交互状态（先看摘要，按需展开逐站路线明细与住宿参考）
   const [showEvidence, setShowEvidence] = useState<boolean>(false);
+  const [showHotelDrawer, setShowHotelDrawer] = useState<boolean>(false);
   const [expandedPlanIds, setExpandedPlanIds] = useState<
     Record<string, boolean>
   >({});
@@ -174,6 +175,18 @@ export default function TripWorkspacePage() {
       setInviteTokenFromUrl(sp.get("invite"));
     }
   }, []);
+
+  // 朋友打开邀请链接尚未加入前隐藏底部多栏导航，避免入队前误点跳走
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const isGate = Boolean(invitePreview && !trip);
+    document.body.dataset.inviteGate = isGate ? "1" : "0";
+    window.dispatchEvent(new Event("synctrip-nav-visibility"));
+    return () => {
+      document.body.dataset.inviteGate = "0";
+      window.dispatchEvent(new Event("synctrip-nav-visibility"));
+    };
+  }, [invitePreview, trip]);
 
   // 支持从 /map 等入口携带 ?tab=intrip&focus=replan 直达途中温和商量区
   useEffect(() => {
@@ -548,44 +561,45 @@ export default function TripWorkspacePage() {
     }, 80);
   }
 
-  function handleFocusPrivateArea() {
-    if (foxMoodRef.current === "privacy") {
-      return;
-    }
+  function handleFocusPrivateArea(e?: React.FocusEvent<HTMLDivElement>) {
+    const target = e?.target as HTMLElement | null;
+    const containerText =
+      target?.closest("label")?.textContent ??
+      target?.parentElement?.parentElement?.textContent ??
+      "";
+    const hint = `${target?.getAttribute("placeholder") ?? ""} ${target?.getAttribute("aria-label") ?? ""} ${containerText.slice(0, 60)}`;
+    const whisper = /预算|元|住宿|消费/.test(hint)
+      ? "我捂住眼睛啦，放心填预算，队友看不到具体数字，我会在方案里帮你悄悄把关。"
+      : /步行|分钟|走|体力/.test(hint)
+        ? "照真实体力填就好，我会把路线拆成舒服的小段，顺路留出坐下歇脚的地方。"
+        : /过敏|忌口|不吃|海鲜|辣|猪/.test(hint)
+          ? "有过敏或绝对不吃的直接写下来，我会避开冲突的专营馆子，不让你点菜尴尬。"
+          : "放心填，这些底线只有你和知伴能看到。";
+
     const mode = stageModeRef.current;
     if (mode === "top_perch" || mode === "rope_drop") {
-      say(
-        "只有你能看到自己的回答。",
-        "privacy",
-        {
-          speak: false,
-          holdMs: null,
-          stageMode: "top_perch",
-          anchorEl: anchorElRef.current ?? headerRef.current,
-        }
-      );
+      say(whisper, "privacy", {
+        speak: false,
+        holdMs: null,
+        stageMode: "top_perch",
+        anchorEl: anchorElRef.current ?? headerRef.current,
+      });
       return;
     }
     if (mode === "side_peek") {
-      say(
-        "只有你能看到自己的回答。",
-        "privacy",
-        {
-          speak: false,
-          holdMs: null,
-          stageMode: "side_peek",
-          anchorEl: anchorElRef.current ?? privateFormCardRef.current,
-        }
-      );
+      say(whisper, "privacy", {
+        speak: false,
+        holdMs: null,
+        stageMode: "side_peek",
+        anchorEl: anchorElRef.current ?? privateFormCardRef.current,
+      });
       return;
     }
-    moveToElement(
-      privateBoxRef.current,
-      "privacy",
-      "只有你能看到自己的回答。",
-      false,
-      null
-    );
+    if (foxMoodRef.current === "privacy") {
+      say(whisper, "privacy", { speak: false, holdMs: null });
+      return;
+    }
+    moveToElement(privateBoxRef.current, "privacy", whisper, false, null);
   }
 
   function handleLeavePrivateArea(e: React.FocusEvent<HTMLDivElement>) {
@@ -986,6 +1000,8 @@ export default function TripWorkspacePage() {
     optionId: string,
     opts?: { acknowledgedChecks?: boolean; deferUnverifiedMeals?: boolean }
   ) {
+    setBusyVariant("bus");
+    setBusySteps(["核对队内底线", "锁定共同方案", "开启旅途随行"]);
     setBusyMsg("正在拍板确认共同方案...");
     try {
       const res = await fetch(`/api/trips/${tripId}/confirm`, {
@@ -1437,8 +1453,8 @@ export default function TripWorkspacePage() {
               </div>
             )}
 
-            {/* 单人快速试玩模式：保留清晰的角色视角切换器 */}
-            {(!trip || trip.mode === "demo") && (
+            {/* 单人快速试玩模式：仅在确认为 demo 模式后才展示视角切换器，避免加载瞬间闪出测试字样 */}
+            {trip?.mode === "demo" && (
               <div className="relative z-10 mt-3.5 flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#E5DDD0] bg-[#F3EFE6]/90 px-3 py-2.5">
                 <span className="mr-1 text-[11px] font-medium text-[#526059]">
                   试玩视角：
@@ -1616,35 +1632,45 @@ export default function TripWorkspacePage() {
               </div>
             )}
 
-            {/* 三阶段主 Tab */}
-            <nav className="grid grid-cols-3 gap-1.5 rounded-[22px] border border-[#E2DACB] bg-[#F1ECE1]/90 p-1.5 shadow-2xs">
+            {/* 三阶段主 Tab（手机 390px 单行齐平，不再把第 3 项折成两行） */}
+            <nav className="grid grid-cols-3 gap-1 rounded-[20px] border border-[#E2DACB] bg-[#F1ECE1]/90 p-1 shadow-2xs sm:gap-1.5 sm:rounded-[22px] sm:p-1.5">
               {[
                 {
                   id: "private" as const,
                   label: `1. 私密表达 (${trip.submittedCount}/${trip.expectedCount})`,
+                  mobileLabel: `1.私密 ${trip.submittedCount}/${trip.expectedCount}`,
+                  hasAlert: false,
                 },
                 {
                   id: "plans" as const,
                   label: `2. 共同方案${trip.planIsDraft ? " (草案)" : ` (${trip.plans.length})`}`,
+                  mobileLabel: `2.方案${trip.planIsDraft ? "·草案" : ` (${trip.plans.length})`}`,
+                  hasAlert: false,
                 },
                 {
                   id: "intrip" as const,
                   label: trip.activeProposal
                     ? "3. 旅途随行 (待商量)"
                     : "3. 旅途随行",
+                  mobileLabel: trip.activeProposal ? "3.随行·商量" : "3.旅途随行",
+                  hasAlert: Boolean(trip.activeProposal),
                 },
               ].map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => handleSwitchTab(t.id)}
-                  className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold transition cursor-pointer sm:px-2 sm:text-xs ${
                     activeTab === t.id
                       ? "bg-white text-[#242B28] shadow-xs"
                       : "text-[#5C6662] hover:text-[#242B28]"
                   }`}
                 >
-                  {t.label}
+                  {t.hasAlert && (
+                    <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[#E07A5F]" />
+                  )}
+                  <span className="sm:hidden">{t.mobileLabel}</span>
+                  <span className="hidden sm:inline">{t.label}</span>
                 </button>
               ))}
             </nav>
@@ -1803,8 +1829,32 @@ export default function TripWorkspacePage() {
                   <fieldset className="space-y-3 rounded-2xl border border-[#bdd1be] bg-[#f4f8ef] p-4">
                     <legend className="px-2 text-base font-bold">我的{trip.city}心愿单</legend>
                     <p className="text-xs text-[#536658]">只写地点或菜名，会匿名汇总进方案。多项用顿号隔开，也可以留空。</p>
-                    <label className="block text-sm">想去的景点<input value={sights} onChange={e => setSights(e.target.value)} placeholder="例如：断桥、柳浪闻莺" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
-                    <label className="block text-sm">想吃的美食或餐厅<input value={foods} onChange={e => setFoods(e.target.value)} placeholder="例如：片儿川、想去的店名" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
+                    <label className="block text-sm">
+                      想去的景点
+                      <input
+                        value={sights}
+                        onChange={(e) => setSights(e.target.value)}
+                        placeholder={
+                          trip.city.includes("杭州")
+                            ? "例如：断桥、柳浪闻莺、灵隐寺"
+                            : `例如：${trip.city}代表景点、老街或博物馆`
+                        }
+                        className="mt-1 block w-full rounded-xl border bg-white p-2"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      想吃的美食或餐厅
+                      <input
+                        value={foods}
+                        onChange={(e) => setFoods(e.target.value)}
+                        placeholder={
+                          trip.city.includes("杭州")
+                            ? "例如：片儿川、想去的店名"
+                            : `例如：${trip.city}特色小吃、想去的餐厅名`
+                        }
+                        className="mt-1 block w-full rounded-xl border bg-white p-2"
+                      />
+                    </label>
                     <label className="block text-sm">其他玩法（选填）<input value={wish} maxLength={160} onChange={e => setWish(e.target.value)} placeholder="例如：想在清晨拍照" className="mt-1 block w-full rounded-xl border bg-white p-2"/></label>
                   </fieldset>
                   {/* 保密树洞区：聚焦触发知伴捂眼保密态 */}
@@ -2274,18 +2324,6 @@ export default function TripWorkspacePage() {
                     </section>
                   )}
 
-                {/* 按天可点亮的随行行程地图（点站点看游玩建议、门票预约与防漏勾选清单） */}
-                {trip.plans.length > 0 && (
-                  <div id="trip-interactive-map">
-                    <InteractivePlanMap
-                      trip={trip}
-                      onToggleStop={handleToggleStopCheckin}
-                      onTogglePrep={handleTogglePrepCheckin}
-                      busyKey={checkinBusyKey}
-                    />
-                  </div>
-                )}
-
                 {trip.plans.length === 0 ? (
                   <section className="rounded-3xl border border-[#E5DFD3] bg-white p-8 text-center space-y-3">
                     <p className="text-sm font-semibold text-[#242B28]">
@@ -2565,7 +2603,8 @@ export default function TripWorkspacePage() {
                                         已换稳妥可分餐备选
                                       </span>
                                     )}
-                                    {stop.dietarySuitability === "unverified" &&
+                                    {stop.category === "meal" &&
+                                      stop.dietarySuitability === "unverified" &&
                                       stop.mealStatus !== "tbd" &&
                                       stop.mealStatus !== "swapped" && (
                                         <>
@@ -2629,66 +2668,90 @@ export default function TripWorkspacePage() {
                             拍板选这版，进入旅途
                           </button>
                         </div>
+
+                        {/* 遇到明确过敏 + 餐厅未核实时，直接在当前方案卡片内紧贴按钮展示处理入口！ */}
+                        {confirmBlockedChecks &&
+                          confirmBlockedChecks.optionId === plan.id && (
+                            <div className="rounded-2xl border border-[#E07A5F] bg-[#FCECE6] p-3.5 space-y-2.5">
+                              <div className="flex items-center gap-1.5 text-xs font-bold text-[#B5472E]">
+                                <AlertTriangle className="h-4 w-4 shrink-0" />
+                                遇到必须避开的饮食限制，且餐厅尚未核实
+                              </div>
+                              <p className="text-xs text-[#242B28] leading-relaxed">
+                                {confirmBlockedChecks.message}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSwapMeal(confirmBlockedChecks.optionId)
+                                  }
+                                  className="rounded-xl bg-[#2E7D6F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#25665A] cursor-pointer"
+                                >
+                                  一键换成稳妥可分餐餐厅
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleConfirmPlan(
+                                      confirmBlockedChecks.optionId,
+                                      { deferUnverifiedMeals: true }
+                                    )
+                                  }
+                                  className="rounded-xl bg-[#E07A5F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#C96449] cursor-pointer"
+                                >
+                                  先确认其他行程，这顿饭留待确定
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmBlockedChecks(null)}
+                                  className="rounded-xl bg-white px-3 py-1.5 text-xs text-[#5C6662] border border-[#E5DFD3] cursor-pointer"
+                                >
+                                  先返回看看
+                                </button>
+                              </div>
+                            </div>
+                          )}
                       </section>
                     );
                   })
                 )}
 
-                {/* 明确过敏 + 餐厅未核实时：提供「换一家餐厅」或「先确认其他行程、这顿饭待定」两个实用出口！ */}
-                {confirmBlockedChecks && (
-                  <section className="rounded-2xl border border-[#E07A5F] bg-[#FCECE6] p-4 space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#B5472E]">
-                      <AlertTriangle className="h-4 w-4" />
-                      遇到必须避开的饮食限制，且餐厅尚未核实
-                    </div>
-                    <p className="text-xs text-[#242B28]">
-                      {confirmBlockedChecks.message}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleSwapMeal(confirmBlockedChecks.optionId)
-                        }
-                        className="rounded-xl bg-[#2E7D6F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#25665A] cursor-pointer"
-                      >
-                        换一家更稳妥的餐厅
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleConfirmPlan(confirmBlockedChecks.optionId, {
-                            deferUnverifiedMeals: true,
-                          })
-                        }
-                        className="rounded-xl bg-[#E07A5F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#C96449] cursor-pointer"
-                      >
-                        先确认其他行程，这顿饭留待确定
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmBlockedChecks(null)}
-                        className="rounded-xl bg-white px-3 py-1.5 text-xs text-[#5C6662] border border-[#E5DFD3] cursor-pointer"
-                      >
-                        先返回看看
-                      </button>
-                    </div>
-                  </section>
-                )}
-
-                {/* 酒店住宿与出发交通：已订显示附近景点 + 步行/地铁/打车费；未订按行程推荐酒店并可跳转预订 */}
+                {/* 酒店住宿与出发交通默认折叠收起，不冲淡核心方案对比与投票拍板 */}
                 {trip.plans.length > 0 && (
-                  <div id="trip-hotel-section">
-                    <TripHotelPanel
-                      trip={trip}
-                      onUpdateLodging={handleUpdateLodging}
-                      onReplanForHotel={() =>
-                        handleGeneratePlans(Boolean(trip.planIsDraft))
-                      }
-                      replanBusy={busyMsg !== null}
-                      defaultPlanId={activePlan?.id ?? null}
-                    />
-                  </div>
+                  <section className="rounded-2xl border border-[#E5DFD3] bg-white px-4 py-3 shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => setShowHotelDrawer((v) => !v)}
+                      className="flex w-full items-center justify-between text-xs font-semibold text-[#242B28] cursor-pointer"
+                    >
+                      <span>
+                        需要按路线看顺路酒店参考？（
+                        {trip.lodging?.status === "booked"
+                          ? "已订酒店 · 点开看与站点距离"
+                          : "未订酒店 · 按人数分房、预算与景点推飞猪实时酒店"}
+                        ）
+                      </span>
+                      {showHotelDrawer ? (
+                        <ChevronUp className="h-4 w-4 text-[#2E7D6F]" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-[#2E7D6F]" />
+                      )}
+                    </button>
+                    {showHotelDrawer && (
+                      <div id="trip-hotel-section" className="mt-3">
+                        <TripHotelPanel
+                          trip={trip}
+                          onUpdateLodging={handleUpdateLodging}
+                          onReplanForHotel={() =>
+                            handleGeneratePlans(Boolean(trip.planIsDraft))
+                          }
+                          replanBusy={busyMsg !== null}
+                          defaultPlanId={activePlan?.id ?? null}
+                        />
+                      </div>
+                    )}
+                  </section>
                 )}
 
                 {trip.plans.length > 0 && (
@@ -2701,7 +2764,9 @@ export default function TripWorkspacePage() {
                       {[
                         "是不是有人嫌贵？",
                         "为什么不把爬山放进去？",
-                        "湖边那段路会不会太累？",
+                        trip.city.includes("杭州")
+                          ? "湖边那段路会不会太累？"
+                          : "这版路线走下来会不会太累？",
                       ].map((chip) => (
                         <button
                           key={chip}
@@ -2905,16 +2970,24 @@ export default function TripWorkspacePage() {
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-[11px]">
                                 <div className="rounded-xl bg-[#FCECE6]/70 border border-[#E07A5F]/30 p-2 space-y-1">
                                   <div className="font-bold text-[#B5472E]">
-                                    将被调整的原路段
+                                    {opt.removedStops.length > 0
+                                      ? "将被调整的原路段"
+                                      : "原定步行路段处理"}
                                   </div>
-                                  {opt.removedStops.map((s, sIdx) => (
-                                    <div
-                                      key={`rem-${opt.id}-${sIdx}`}
-                                      className="line-through text-[#7A3B2B]"
-                                    >
-                                      第{s.day}天 {s.time} {s.name}
+                                  {opt.removedStops.length > 0 ? (
+                                    opt.removedStops.map((s, sIdx) => (
+                                      <div
+                                        key={`rem-${opt.id}-${sIdx}`}
+                                        className="line-through text-[#7A3B2B]"
+                                      >
+                                        第{s.day}天 {s.time} {s.name}
+                                      </div>
+                                    ))
+                                  ) : (
+                                    <div className="text-[#2E7D6F] font-medium">
+                                      原定路线完整保留，想继续走的同伴不受影响
                                     </div>
-                                  ))}
+                                  )}
                                 </div>
                                 <div className="rounded-xl bg-[#EEF7F4] border border-[#2E7D6F]/30 p-2 space-y-1">
                                   <div className="font-bold text-[#1F6458]">
@@ -2985,8 +3058,8 @@ export default function TripWorkspacePage() {
                     </div>
                   )}
 
-                  {/* 发起新的全队公开调整商量（强化「知伴温和转达 · 给台阶」预览与微信群复制） */}
-                  {(() => {
+                  {/* 已有待商量提议时隐藏新建表单，让全队聚焦当前商量决定 */}
+                  {!trip.activeProposal && (() => {
                     const cleanNote = proposalNote.trim();
                     const opener = proposalGentleRelay
                       ? "知伴替大家开个口：有小伙伴觉得"
@@ -3015,14 +3088,14 @@ export default function TripWorkspacePage() {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <h3 className="font-editorial text-base font-bold text-[#1B332B]">
-                              不好意思开口改行程？让知伴给台阶
+                              旅途中想调整行程？跟知伴说，马上给全队出两套备选
                             </h3>
                             <p className="mt-1 text-[11px] leading-relaxed text-[#5C6662]">
                               选一个情况，知伴会同时给出「全员改轻松」和「分段兼顾、准点汇合」两套公开备选让大家表态，已过天数严格锁定。
                             </p>
                           </div>
                           <span className="shrink-0 rounded-full border border-[#ECCDBE] bg-[#FDF2EB] px-2.5 py-0.5 text-[10px] font-semibold text-[#A8482B]">
-                            防尴尬缓冲
+                            全队公开商量
                           </span>
                         </div>
 
@@ -3078,10 +3151,10 @@ export default function TripWorkspacePage() {
                           />
                           <div className="min-w-0 flex-1">
                             <span className="block text-xs font-semibold text-[#1D4439]">
-                              由知伴代为温和转达（不点名、保体面）
+                              由知伴代为温和提出，大家一起商量
                             </span>
                             <span className="mt-0.5 block text-[11px] leading-relaxed text-[#526059]">
-                              公开商量时不突出是谁提出的；取消勾选则会以你的名字发起。两种方式都会同步全队投票，不会暗改已定行程。
+                              知伴会以整体行程节奏为由发起商量，全队一起投票确认；取消勾选则以你的名字发起。
                             </span>
                           </div>
                         </label>

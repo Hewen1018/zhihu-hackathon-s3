@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ForbiddenTripAccessError, toPublicTripView } from "@/lib/privacy";
 import { resolveTripActor } from "@/lib/session";
-import { getTripById, saveTrip } from "@/lib/store";
+import { getTripById, readAllTrips, saveTrip, writeAllTrips } from "@/lib/store";
 
 const CheckinSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -25,18 +25,18 @@ export async function POST(
     if (!trip) {
       return NextResponse.json({ error: "未找到该行程" }, { status: 404 });
     }
-    if (trip.finishedAt) {
+    const parsed = CheckinSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "请求参数不正确" }, { status: 400 });
+    }
+    // 旅行结束后仍允许在足迹页补点亮/取消点亮已去过的站点，但不再修改行前准备清单
+    if (trip.finishedAt && parsed.data.kind !== "toggle_stop") {
       return NextResponse.json({ error: "这趟旅行已经结束" }, { status: 409 });
     }
 
     const member = resolveTripActor(req, trip);
     if (!member) {
       throw new ForbiddenTripAccessError("非本队合法成员不能记录个人打卡或清单。");
-    }
-
-    const parsed = CheckinSchema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) {
-      return NextResponse.json({ error: "请求参数不正确" }, { status: 400 });
     }
 
     if (parsed.data.kind === "toggle_stop") {
@@ -63,7 +63,11 @@ export async function POST(
       }
     }
 
-    saveTrip(trip);
+    if (trip.finishedAt) {
+      writeAllTrips({ ...readAllTrips(), [trip.id]: trip });
+    } else {
+      saveTrip(trip);
+    }
     return NextResponse.json({
       trip: toPublicTripView(trip, member.id),
     });

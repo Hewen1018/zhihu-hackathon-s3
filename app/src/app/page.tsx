@@ -37,7 +37,7 @@ export default function Cover() {
       });
       const data = (await res.json()) as { trip?: { id: string } };
       if (res.ok && data.trip?.id) {
-        router.push(`/trip/${data.trip.id}`);
+        router.push(`/trip/${data.trip.id}?tab=plans`);
         return;
       }
     } catch {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Check, ChevronDown, CloudRain } from "lucide-react";
+import { useFoxCompanion } from "./FoxCompanionProvider";
 import { InteractivePlanMap } from "./InteractivePlanMap";
 import { RouteRibbon } from "./RouteRibbon";
 import type { PlanOption, PublicTripView } from "@/lib/types";
@@ -27,11 +28,21 @@ export function MapPageClient({
   tripOptions = [],
 }: MapPageClientProps) {
   const router = useRouter();
+  const { say } = useFoxCompanion();
   const [trip, setTrip] = useState<PublicTripView>(initialTrip);
   const [mode, setMode] = useState<"atlas" | "ribbon">("atlas");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const switcherRef = useRef<HTMLDivElement | null>(null);
+
+  // 进入或切换随行地图行程时，同步知伴当前所在城市上下文（绝不再“失忆”问这次打算去哪儿）
+  useEffect(() => {
+    say(
+      `当前在${trip.city}${trip.days}日随行地图。点圆点可到站点亮，切「公交折线」能看每段具体怎么坐车。`,
+      "idle",
+      { speak: false }
+    );
+  }, [say, trip.id, trip.city, trip.days]);
 
   useEffect(() => {
     if (!switcherOpen) return;
@@ -223,11 +234,11 @@ export function MapPageClient({
           {isConfirmed && (
             <Link
               href={`/trip/${trip.id}?tab=intrip&focus=replan`}
-              title="走累了或遇雨不好意思直说？让知伴温和转达并给出双备选商量"
+              title="走累了或遇雨想调整行程？发起全队公开双备选商量"
               className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#EBCAB8] bg-[#FDF1EA] px-3 py-1.5 text-[11.5px] font-semibold text-[#A8492C] transition hover:bg-[#F9E2D5]"
             >
               <CloudRain className="h-3.5 w-3.5" />
-              给台阶商量
+              发起行程商量
             </Link>
           )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -20,6 +21,20 @@ const NAV_ITEMS = [
 
 export function TravelNav() {
   const path = usePathname();
+  const [hiddenByGate, setHiddenByGate] = useState(false);
+
+  useEffect(() => {
+    const sync = () => {
+      setHiddenByGate(document.body?.dataset?.inviteGate === "1");
+    };
+    sync();
+    window.addEventListener("synctrip-nav-visibility", sync);
+    return () => {
+      window.removeEventListener("synctrip-nav-visibility", sync);
+    };
+  }, [path]);
+
+  if (hiddenByGate) return null;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

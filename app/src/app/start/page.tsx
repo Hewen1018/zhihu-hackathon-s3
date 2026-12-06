@@ -24,7 +24,7 @@ import {
   type CommunityPostPublic,
 } from "@/lib/community";
 import { isHangzhouCity } from "@/lib/hangzhouLodging";
-import type { TripLodgingStatus } from "@/lib/types";
+import type { RoomSharingPreference, TripLodgingStatus } from "@/lib/types";
 
 const QUICK_DESTINATIONS = [
   {
@@ -129,8 +129,14 @@ export default function HomePage() {
     new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10)
   );
   const [hotelStatus, setHotelStatus] = useState<TripLodgingStatus>("unbooked");
+  const [roomSharing, setRoomSharing] =
+    useState<RoomSharingPreference>("same_gender_share");
+  const [maleCount, setMaleCount] = useState<number>(1);
   const [hotelId, setHotelId] = useState<string>("hz-ht-hubin");
   const [customHotelName, setCustomHotelName] = useState<string>("");
+  const [customHotelLon, setCustomHotelLon] = useState<number | null>(null);
+  const [customHotelLat, setCustomHotelLat] = useState<number | null>(null);
+  const [customHotelAddress, setCustomHotelAddress] = useState<string>("");
   const [customZoneId, setCustomZoneId] = useState<string>("hz-zone-hubin");
   const [loading, setLoading] = useState<"demo" | "custom" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -262,10 +268,12 @@ export default function HomePage() {
                   : "custom"
                 : null,
             hotelName:
-              hotelStatus === "booked" &&
-              (!isHangzhouCity(city) || hotelId === "custom")
+              hotelStatus === "booked"
                 ? customHotelName.trim()
                 : "",
+            hotelLon: hotelStatus === "booked" ? customHotelLon : null,
+            hotelLat: hotelStatus === "booked" ? customHotelLat : null,
+            hotelAddress: hotelStatus === "booked" ? customHotelAddress : "",
             zoneId:
               hotelStatus === "booked" &&
               isHangzhouCity(city) &&
@@ -273,6 +281,15 @@ export default function HomePage() {
                 ? customZoneId
                 : "hz-zone-hubin",
             nights: Math.max(1, days > 1 ? days - 1 : 1),
+            roomSharing,
+            maleCount:
+              roomSharing === "mixed_split"
+                ? Math.min(maleCount, expectedCount)
+                : undefined,
+            femaleCount:
+              roomSharing === "mixed_split"
+                ? Math.max(0, expectedCount - Math.min(maleCount, expectedCount))
+                : undefined,
           },
         }),
       });
@@ -283,7 +300,7 @@ export default function HomePage() {
       if (!res.ok || !data.trip) {
         throw new Error(data.error || "创建行程失败");
       }
-      router.push(`/trip/${data.trip.id}`);
+      router.push(`/trip/${data.trip.id}?tab=plans`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "创建行程失败");
       setLoading(null);
@@ -317,7 +334,7 @@ export default function HomePage() {
       if (!res.ok || !data.trip) {
         throw new Error(data.error || "创建试玩房间失败");
       }
-      router.push(`/trip/${data.trip.id}`);
+      router.push(`/trip/${data.trip.id}?tab=plans`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "启动试玩失败");
       setLoading(null);
@@ -349,7 +366,7 @@ export default function HomePage() {
                 SYNCTRIP · 知伴同行手账
               </p>
               <h1 className="font-editorial text-[28px] leading-[1.18] font-bold tracking-tight text-[#1B332B] sm:text-[34px]">
-                发起一趟不扫兴的旅行
+                发起一趟合拍的结伴旅行
               </h1>
               <p className="text-xs leading-relaxed text-[#526059] sm:text-[13.5px]">
                 面向 2–5 人短途出游。每人私下填好预算、步数与忌口，知伴替你们合并路线、核算住宿与车费，到站逐个点亮并生成手账卡。
@@ -402,7 +419,7 @@ export default function HomePage() {
               热门短途灵感 · 点一下自动填入
             </h2>
             <span className="text-[11px] text-[#7A8680]">
-              杭州含完整酒店与地图演示，其余支持自定义排程
+              全国城市均支持主城排程、飞猪实时酒店与足迹点亮
             </span>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-1.5">
@@ -628,6 +645,81 @@ export default function HomePage() {
                 </button>
               </div>
 
+              {hotelStatus === "unbooked" && (
+                <div className="space-y-2 rounded-xl border border-[#DFD8CA] bg-white/90 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="text-[11px] font-semibold text-[#2B3530]">
+                      小队分房方式（用于飞猪实时推荐房型与人均估算）
+                    </span>
+                    <span className="text-[10px] text-[#6B7771]">
+                      当前 {expectedCount} 人
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "same_gender_share", label: "同性拼双床" },
+                        { id: "mixed_split", label: "男女需分房" },
+                        { id: "single_rooms", label: "每人单独一间" },
+                      ] as Array<{ id: RoomSharingPreference; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setRoomSharing(opt.id);
+                          if (opt.id === "mixed_split") {
+                            setMaleCount((prev) =>
+                              Math.max(1, Math.min(expectedCount - 1, prev || 1))
+                            );
+                          }
+                        }}
+                        className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                          roomSharing === opt.id
+                            ? "border-[#244D43] bg-[#EAF4F0] text-[#1B4A3E]"
+                            : "border-[#E3DCD0] bg-[#FAF8F4] text-[#5C6662] hover:border-[#C5C0B2]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {roomSharing === "mixed_split" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F7F4EC] px-2.5 py-2 text-[11px] text-[#3A4640]">
+                      <div className="flex items-center gap-2">
+                        <span>男生</span>
+                        <button
+                          type="button"
+                          onClick={() => setMaleCount((v) => Math.max(0, v - 1))}
+                          className="h-6 w-6 cursor-pointer rounded-md border border-[#D4CEC0] bg-white font-bold text-[#242B28]"
+                        >
+                          -
+                        </button>
+                        <span className="min-w-4 text-center font-semibold">
+                          {Math.min(maleCount, expectedCount)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMaleCount((v) => Math.min(expectedCount, v + 1))
+                          }
+                          className="h-6 w-6 cursor-pointer rounded-md border border-[#D4CEC0] bg-white font-bold text-[#242B28]"
+                        >
+                          +
+                        </button>
+                        <span>人</span>
+                      </div>
+                      <span className="font-medium text-[#244D43]">
+                        女生 {Math.max(0, expectedCount - Math.min(maleCount, expectedCount))} 人
+                      </span>
+                    </div>
+                  )}
+                  <p className="text-[10.5px] leading-relaxed text-[#64706A]">
+                    出方案后会结合全队私密预算、分房结构与想玩景点的地理位置，通过飞猪实时推送顺路酒店与分摊人均参考。
+                  </p>
+                </div>
+              )}
+
               {hotelStatus === "booked" && (
                 <div className="pt-0.5">
                   <HotelSearchPicker
@@ -639,6 +731,9 @@ export default function HomePage() {
                     onChange={(next) => {
                       setHotelId(next.hotelId ?? "custom");
                       setCustomHotelName(next.hotelName);
+                      setCustomHotelLon(next.hotelLon ?? null);
+                      setCustomHotelLat(next.hotelLat ?? null);
+                      setCustomHotelAddress(next.hotelAddress ?? "");
                       if (next.zoneId) setCustomZoneId(next.zoneId);
                     }}
                   />

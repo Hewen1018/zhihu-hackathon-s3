@@ -9,7 +9,6 @@ import {
   type FoxStageMode,
 } from "@/components/FoxCompanionProvider";
 import { PixiZhihanRig } from "@/components/PixiZhihanRig";
-import { RiveMascotCanvas } from "@/components/RiveMascotCanvas";
 import {
   RopeDropFox,
   SidePeekFox,
@@ -46,7 +45,7 @@ function getContextChips(pathname: string): QuickCompanionChip[] {
     return [
       {
         id: "rest",
-        label: "休息台阶",
+        label: "提议歇脚",
         phrase:
           "前面看着有家挺舒服的小店，要不要进去喝口水歇 20 分钟再接着逛？",
         mood: "care",
@@ -66,20 +65,38 @@ function getContextChips(pathname: string): QuickCompanionChip[] {
       },
     ];
   }
-  if (pathname.startsWith("/start") || pathname.startsWith("/trips")) {
+  if (pathname.startsWith("/start")) {
     return [
       {
-        id: "nudge",
-        label: "催填问卷",
+        id: "invite-intro",
+        label: "约伴开场",
         phrase:
-          "发你个 2 分钟小问卷，预算和忌口只有小助手能看到，填完就能出咱们这趟的路线啦。",
+          "咱们准备建个小队挑路线啦，预算、步数和忌口都能私下填，不用不好意思开口。",
         mood: "welcome",
       },
       {
         id: "ease",
         label: "打消顾虑",
         phrase:
-          "这次不用赶特种兵，不想走太多路或有忌口直接私下填在树洞里就好。",
+          "这次按舒服的节奏慢慢逛，不想走太多路或有忌口直接私下填就好。",
+        mood: "care",
+      },
+    ];
+  }
+  if (pathname.startsWith("/trips")) {
+    return [
+      {
+        id: "nudge",
+        label: "催填问卷",
+        phrase:
+          "发你个 2 分钟小问卷，预算和忌口只有知伴能看到，填完就能出咱们这趟的路线啦。",
+        mood: "welcome",
+      },
+      {
+        id: "ease",
+        label: "打消顾虑",
+        phrase:
+          "这次按舒服的节奏慢慢逛，不想走太多路或有忌口直接私下填就好。",
         mood: "care",
       },
     ];
@@ -154,7 +171,6 @@ export function LiveSnowFoxStage() {
 
   const [mounted, setMounted] = useState(false);
   const [minimized, setMinimized] = useState(false);
-  const [hasRive, setHasRive] = useState(false);
   const [viewport, setViewport] = useState({ w: 1200, h: 800 });
 
   // 渲染态与目标态分离：实现平滑退场 -> 切换 -> 入场，彻底消灭瞬移！
@@ -179,13 +195,34 @@ export function LiveSnowFoxStage() {
   const [patIdx, setPatIdx] = useState(0);
   const [copyablePhrase, setCopyablePhrase] = useState<string | null>(null);
   const [copiedPhrase, setCopiedPhrase] = useState(false);
+  const [mobileToastText, setMobileToastText] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const prevActionSeqRef = useRef<number>(actionSeq);
 
   const contextChips = useMemo(() => getContextChips(pathname), [pathname]);
 
   useEffect(() => {
     setCopyablePhrase(null);
     setCopiedPhrase(false);
+    setShowQuickBar(false);
   }, [pathname]);
+
+  // 当页面触发了新的对话气泡时，自动清掉上一次快捷芯片残留的“复制话术”框，并在手机端收起态轻提示 3.5 秒
+  useEffect(() => {
+    if (actionSeq === prevActionSeqRef.current) return;
+    prevActionSeqRef.current = actionSeq;
+    if (copyablePhrase && !text.includes(copyablePhrase.slice(0, 8))) {
+      setCopyablePhrase(null);
+      setCopiedPhrase(false);
+    }
+    if (minimized && text && mood !== "idle") {
+      setMobileToastText(text);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => {
+        setMobileToastText(null);
+      }, 3600);
+    }
+  }, [actionSeq, copyablePhrase, minimized, mood, text]);
 
   const posRef = useRef(pos);
   posRef.current = pos;
@@ -200,19 +237,20 @@ export function LiveSnowFoxStage() {
   const exitTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
 
-  // 初始化视口 + Rive 检测 + 恢复收起状态
+  // 初始化视口 + 窄屏默认收起防遮挡（已移除无效的 zhihan.riv 404 探测）
   useEffect(() => {
     setMounted(true);
-    try {
-      if (window.sessionStorage.getItem(FOX_MINIMIZED_STORAGE_KEY) === "1") {
-        setMinimized(true);
-      }
-    } catch {
-      // ignore storage errors
-    }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     setViewport({ w: vw, h: vh });
+    try {
+      const saved = window.sessionStorage.getItem(FOX_MINIMIZED_STORAGE_KEY);
+      if (saved === "1" || (saved === null && vw < 640)) {
+        setMinimized(true);
+      }
+    } catch {
+      if (vw < 640) setMinimized(true);
+    }
     const init = {
       x: Math.max(88, vw - 102),
       y: Math.max(180, vh - 196),
@@ -220,22 +258,26 @@ export function LiveSnowFoxStage() {
     posRef.current = init;
     setPos(init);
 
-    fetch("/mascot/zhihan.riv", { method: "HEAD" })
-      .then((res) => {
-        if (res.ok) setHasRive(true);
-      })
-      .catch(() => {});
-
     const onResize = () => {
       const nvw = window.innerWidth;
       const nvh = window.innerHeight;
       setViewport({ w: nvw, h: nvh });
-      const clamped = {
-        x: Math.min(nvw - 76, Math.max(76, posRef.current.x)),
-        y: Math.min(nvh - 184, Math.max(140, posRef.current.y)),
+      if (nvw < 640) {
+        try {
+          if (window.sessionStorage.getItem(FOX_MINIMIZED_STORAGE_KEY) !== "0") {
+            setMinimized(true);
+          }
+        } catch {
+          setMinimized(true);
+        }
+      }
+      // 视口切换后自动靠右停稳，避免从窄屏切回宽屏时小狐狸滞留在页面中间
+      const anchoredRight = {
+        x: Math.max(92, nvw - 102),
+        y: Math.min(nvh - 184, Math.max(180, posRef.current.y)),
       };
-      posRef.current = clamped;
-      setPos(clamped);
+      posRef.current = anchoredRight;
+      setPos(anchoredRight);
     };
     window.addEventListener("resize", onResize);
     return () => {
@@ -244,6 +286,14 @@ export function LiveSnowFoxStage() {
       if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
     };
   }, []);
+
+  // 地图页宽屏小于 1400px 时默认收起以免盖住右侧站点详情与导航按钮；用户随时可点角落图标展开
+  useEffect(() => {
+    if (!mounted) return;
+    if (pathname.startsWith("/map") && viewport.w < 1400) {
+      setMinimized(true);
+    }
+  }, [mounted, pathname, viewport.w]);
 
   // === 核心：零瞬移三段式转场状态机（旧态退场缩回 -> 新态平滑出现 -> 落稳后气泡弹出） ===
   useEffect(() => {
@@ -517,32 +567,188 @@ export function LiveSnowFoxStage() {
     }
   }
 
-  if (!mounted) return null;
+  // 封面页 `/` 已有主视觉小雪狐，不再叠加重复浮窗
+  if (!mounted || pathname === "/") return null;
 
   if (minimized) {
     return (
-      <button
-        type="button"
-        onClick={() => setFoxMinimized(false)}
-        title="展开知伴小雪狐"
-        aria-label="展开知伴小雪狐"
-        className="fixed right-3 bottom-24 z-[1050] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[#D8CEBC] bg-[#FFFDF8]/95 p-1 shadow-[0_8px_22px_rgba(26,57,50,0.16)] backdrop-blur-md transition hover:scale-105 hover:border-[#244D43]/50"
-      >
-        <img
-          src="/mascot/v7-poses/01_welcome.png"
-          alt="知伴小雪狐"
-          className="h-full w-full rounded-full object-cover object-top"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full bg-[#2E7D6F] ring-2 ring-[#FFFDF8]"
-        />
-      </button>
+      <div className="pointer-events-none fixed right-2.5 bottom-[88px] z-[1050] flex max-w-[calc(100vw-24px)] items-end justify-end gap-2">
+        {mobileToastText && (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileToastText(null);
+              setFoxMinimized(false);
+            }}
+            className="pointer-events-auto max-w-[230px] cursor-pointer rounded-2xl border border-[#D7C6AA] bg-[#FFFDF9]/96 px-3 py-2 text-left text-[11px] leading-snug text-[#3A2E25] shadow-[0_8px_22px_rgba(36,77,67,0.16)] backdrop-blur-md"
+          >
+            <span className="font-bold text-[#286A59]">知伴：</span>
+            {mobileToastText}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setMobileToastText(null);
+            setFoxMinimized(false);
+          }}
+          title="展开知伴小雪狐"
+          aria-label="展开知伴小雪狐"
+          className="pointer-events-auto relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D8CEBC] bg-[#FFFDF8]/95 p-1 shadow-[0_8px_22px_rgba(26,57,50,0.16)] backdrop-blur-md transition hover:scale-105 hover:border-[#244D43]/50"
+        >
+          <img
+            src="/mascot/v7-poses/01_welcome.png"
+            alt="知伴小雪狐"
+            className="h-full w-full rounded-full object-cover object-top"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full bg-[#2E7D6F] ring-2 ring-[#FFFDF8]"
+          />
+        </button>
+      </div>
     );
   }
 
   const vw = viewport.w;
   const vh = viewport.h;
+
+  // 手机窄屏（< 640px）展开时：底部导航正上方固定紧凑陪伴条，完整保留互动与话术复制能力
+  if (vw < 640) {
+    return (
+      <div
+        className="pointer-events-none fixed inset-x-3 bottom-[84px] z-[1050]"
+        aria-live="polite"
+      >
+        <div className="pointer-events-auto rounded-2xl border border-[#D7C6AA] bg-[#FFFDF9]/98 p-3 shadow-[0_12px_30px_rgba(36,77,67,0.2)] backdrop-blur-md">
+          <div className="flex items-start gap-2.5">
+            <button
+              type="button"
+              onClick={handlePatFox}
+              aria-label="摸摸知伴小雪狐"
+              className="h-11 w-11 shrink-0 cursor-pointer rounded-full border border-[#E5DCC9] bg-[#FAF4E8] p-0.5 transition active:scale-95"
+            >
+              <img
+                src={
+                  mood === "privacy"
+                    ? "/mascot/v7-poses/02_privacy.png"
+                    : mood === "guard"
+                      ? "/mascot/v7-poses/guard/head.png?v4"
+                      : "/mascot/v7-poses/01_welcome.png"
+                }
+                alt="知伴小雪狐"
+                className="h-full w-full rounded-full object-cover object-top"
+              />
+            </button>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-xs font-bold text-[#3A2E25]">
+                  知伴
+                  {mood === "privacy"
+                    ? " · 捂眼保密中"
+                    : mood === "guard"
+                      ? " · 锁门守卫中"
+                      : ""}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickBar((v) => !v)}
+                    className={`inline-flex cursor-pointer items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                      showQuickBar
+                        ? "border-[#2E7D6F] bg-[#E8F5F0] text-[#1F594A]"
+                        : "border-[#E2D6C0] bg-[#FAF4E8] text-[#6D5C4B]"
+                    }`}
+                  >
+                    <Sparkles className="h-2.5 w-2.5" />
+                    互动
+                  </button>
+                  {canReplay && (
+                    <button
+                      type="button"
+                      onClick={replayVoice}
+                      title="朗读当前台词"
+                      className="rounded-full p-1 text-[#6D5C4B] hover:bg-[#EFE6D6] cursor-pointer"
+                    >
+                      <Play className="h-3 w-3" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    title={voiceEnabled ? "静音" : "开启语音"}
+                    className="rounded-full p-1 text-[#6D5C4B] hover:bg-[#EFE6D6] cursor-pointer"
+                  >
+                    {voiceEnabled ? (
+                      <Volume2 className="h-3 w-3 text-[#2E7D6F]" />
+                    ) : (
+                      <VolumeX className="h-3 w-3 text-[#B5472E]" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFoxMinimized(true)}
+                    aria-label="收起知伴"
+                    className="inline-flex items-center gap-0.5 rounded-full border border-[#E2D6C0] bg-[#FAF4E8] px-2 py-0.5 text-[10px] font-medium text-[#6D5C4B] cursor-pointer"
+                  >
+                    <Minus className="h-2.5 w-2.5" />
+                    收起
+                  </button>
+                </div>
+              </div>
+              <p className="text-xs leading-relaxed text-[#3A2E25]">{text}</p>
+
+              {showQuickBar && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={handlePatFox}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E6D6BE] bg-[#FFF8EC] px-2.5 py-1 text-[10.5px] font-medium text-[#6C4B24]"
+                  >
+                    <Heart className="h-2.5 w-2.5 text-[#D96B4D]" />
+                    摸摸头
+                  </button>
+                  {contextChips.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => handlePickChip(chip)}
+                      className="cursor-pointer rounded-full border border-[#D4E3DC] bg-[#F1F8F5] px-2.5 py-1 text-[10.5px] font-medium text-[#215548]"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {copyablePhrase && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DAC4] bg-[#FAF5EA] px-2.5 py-1.5 text-[11px] text-[#5C4B3B]">
+                  <span className="truncate">{copyablePhrase}</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPhrase()}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#244D43] px-2.5 py-0.5 text-[10px] font-semibold text-white"
+                  >
+                    {copiedPhrase ? (
+                      <>
+                        <Check className="h-2.5 w-2.5" />
+                        已复制
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-2.5 w-2.5" />
+                        复制话术
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const topPerchSize = vw < 540 ? 118 : 166;
   let bubbleWidth = Math.min(vw >= 640 ? 286 : 268, Math.max(216, vw - 28));
   const isExiting = phase === "exiting";
@@ -693,7 +899,11 @@ export function LiveSnowFoxStage() {
                 : mood === "thinking"
                   ? { label: "认真权衡中", bg: "bg-[#EBF4F2]", text: "text-[#2E7D6F]" }
                   : mood === "care"
-                    ? { label: "协调方案中", bg: "bg-[#FCEEE7]", text: "text-[#B65636]" }
+                    ? {
+                        label: pathname.startsWith("/start") ? "贴心提醒" : "协调方案中",
+                        bg: "bg-[#FCEEE7]",
+                        text: "text-[#B65636]",
+                      }
                     : mood === "present"
                       ? { label: "方案已备好", bg: "bg-[#FEF3DF]", text: "text-[#A0611B]" }
                       : { label: "在线陪伴", bg: "bg-[#E8F5F0]", text: "text-[#256C5F]" };
@@ -1035,16 +1245,9 @@ export function LiveSnowFoxStage() {
         />
       )}
 
-      {/* === 常规全身大动作形态（从卡片侧边顺滑滑出/退场缩回，告别瞬移！） === */}
+      {/* === 常规全身大动作形态（独立交互区与缩小按钮并列，无非法 button 嵌套！） === */}
       {effectiveMode === "floating" && (
         <motion.div
-          role="button"
-          tabIndex={0}
-          aria-label="知伴小雪狐（点击打招呼）"
-          onClick={handlePokeFox}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") handlePokeFox();
-          }}
           initial={{ x: -42, scale: 0.88, opacity: 0 }}
           animate={
             isExiting
@@ -1062,30 +1265,18 @@ export function LiveSnowFoxStage() {
             width: FOX_BOX_SIZE,
             height: FOX_BOX_SIZE,
           }}
-          className="pointer-events-auto absolute z-10 flex items-center justify-center cursor-pointer"
+          className="pointer-events-auto absolute z-10 flex items-center justify-center"
         >
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setFoxMinimized(true);
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="知伴小雪狐（点击打招呼）"
+            onClick={handlePokeFox}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") handlePokeFox();
             }}
-            title="缩小知伴"
-            aria-label="缩小知伴"
-            className="absolute top-2 right-2 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[#DED4C2] bg-[#FFFDF8]/92 text-[#6D5C4B] shadow-xs backdrop-blur-xs transition hover:bg-[#EFE6D6] hover:text-[#2F251D]"
+            className="flex h-full w-full cursor-pointer items-center justify-center"
           >
-            <Minus className="h-3 w-3" />
-          </button>
-          {hasRive ? (
-            <RiveMascotCanvas
-              mood={mood}
-              isSpeaking={isSpeaking}
-              isWalking={isWalking}
-              eyeOffset={eyeOffset}
-              waveTriggerSeq={waveTriggerSeq}
-              size={FOX_BOX_SIZE}
-            />
-          ) : (
             <PixiZhihanRig
               mood={mood}
               actionSeq={shownSeq}
@@ -1097,7 +1288,16 @@ export function LiveSnowFoxStage() {
               isWalking={isWalking}
               size={FOX_BOX_SIZE}
             />
-          )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setFoxMinimized(true)}
+            title="缩小知伴"
+            aria-label="缩小知伴"
+            className="absolute top-2 right-2 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[#DED4C2] bg-[#FFFDF8]/92 text-[#6D5C4B] shadow-xs backdrop-blur-xs transition hover:bg-[#EFE6D6] hover:text-[#2F251D]"
+          >
+            <Minus className="h-3 w-3" />
+          </button>
         </motion.div>
       )}
     </div>

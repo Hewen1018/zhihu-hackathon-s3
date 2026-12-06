@@ -113,7 +113,7 @@ export function checkBudgetScopeClarity(allInputs: MemberPrivateInput[]): {
   if (withBudget.length === 0) {
     return {
       needsClarification: false,
-      note: "大家暂未填写硬性消费上限，方案以免费湖景/平路公园为主，搭配丰俭由人的本地简餐与可选茶点。",
+      note: "大家暂未填写消费上限，方案以免费街区与平路景点为主，搭配丰俭由人的顺路美食商圈和茶歇。",
     };
   }
 

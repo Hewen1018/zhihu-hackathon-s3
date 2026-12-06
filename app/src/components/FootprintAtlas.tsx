@@ -68,6 +68,7 @@ export interface RealJourneyStop {
   day: number;
   note: string;
   photos: string[];
+  visited?: boolean;
 }
 
 export interface RealJourneySummary {
@@ -76,6 +77,8 @@ export interface RealJourneySummary {
   date: string;
   ended: boolean;
   stops: RealJourneyStop[];
+  actorMemberId?: string;
+  mode?: "multiplayer" | "demo";
 }
 
 interface FootprintAtlasProps {
@@ -244,24 +247,70 @@ export function FootprintAtlas({
   );
   const detailCardRef = useRef<HTMLElement | null>(null);
 
+  const [selectedRealCity, setSelectedRealCity] = useState<string | null>(null);
+  const [localJourneys, setLocalJourneys] = useState<RealJourneySummary[]>(journeys);
+  const [togglingRealStop, setTogglingRealStop] = useState<string | null>(null);
+  const realCityCardRef = useRef<HTMLElement | null>(null);
+
   const litSet = useMemo(() => new Set(litIds), [litIds]);
 
-  const ongoing = useMemo(() => journeys.filter((j) => !j.ended), [journeys]);
+  const ongoing = useMemo(() => localJourneys.filter((j) => !j.ended), [localJourneys]);
   const endedJourneys = useMemo(
-    () => journeys.filter((j) => j.ended),
-    [journeys]
+    () => localJourneys.filter((j) => j.ended),
+    [localJourneys]
   );
   const realCities = useMemo(
     () => [...new Set(endedJourneys.map((j) => j.city))],
     [endedJourneys]
   );
+  // 只要真实行程已结束归档，无论途中是否手动逐站打卡，立刻在中国地图上点亮对应城市与省份！
   const realLitCities = useMemo(
-    () =>
-      new Set(
-        endedJourneys.filter((j) => j.stops.length > 0).map((j) => j.city)
-      ),
+    () => new Set(endedJourneys.map((j) => j.city)),
     [endedJourneys]
   );
+
+  async function toggleRealJourneyStop(journey: RealJourneySummary, stopKey: string) {
+    const busyId = `${journey.id}::${stopKey}`;
+    setTogglingRealStop(busyId);
+    try {
+      const res = await fetch(`/api/trips/${journey.id}/checkin`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(journey.mode === "demo" && journey.actorMemberId
+            ? { "x-member-id": journey.actorMemberId }
+            : {}),
+        },
+        body: JSON.stringify({ kind: "toggle_stop", stopKey }),
+      });
+      if (!res.ok) return;
+      setLocalJourneys((prev) =>
+        prev.map((j) => {
+          if (j.id !== journey.id) return j;
+          return {
+            ...j,
+            stops: j.stops.map((st) =>
+              st.key === stopKey ? { ...st, visited: !st.visited } : st
+            ),
+          };
+        })
+      );
+    } finally {
+      setTogglingRealStop(null);
+    }
+  }
+
+  function openRealCity(cityName: string) {
+    setSection("atlas");
+    setView("china");
+    setSelectedRealCity(cityName);
+    window.setTimeout(() => {
+      realCityCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }, 120);
+  }
 
   const njStats = useMemo(
     () => computeCityStats(NANJING_DEMO_SPOTS, litSet, photosBySpot),
@@ -326,9 +375,11 @@ export function FootprintAtlas({
       const geo = matchCityGeo(cityName);
       if (!geo) continue;
       litProvinceCodes.add(geo.provinceAdcode);
-      const count = endedJourneys
-        .filter((j) => j.city === cityName)
-        .reduce((sum, j) => sum + j.stops.length, 0);
+      const cityJourneys = endedJourneys.filter((j) => j.city === cityName);
+      const checkedCount = cityJourneys.reduce(
+        (sum, j) => sum + j.stops.filter((s) => s.visited).length,
+        0
+      );
       const pos = projectChina(geo.lon, geo.lat);
       cityPins.push({
         key: `real-${cityName}`,
@@ -339,8 +390,11 @@ export function FootprintAtlas({
         y: pos.y,
         demoCityId: null,
         active: true,
-        subtitle: `已打卡 ${count} 处`,
-        litCount: count,
+        subtitle:
+          checkedCount > 0
+            ? `已点亮 ${checkedCount} 处`
+            : `已去 ${cityJourneys.length} 次`,
+        litCount: checkedCount > 0 ? checkedCount : cityJourneys.length,
       });
     }
 
@@ -846,7 +900,7 @@ export function FootprintAtlas({
           <p className="relative z-10 mt-2 max-w-lg pr-24 text-xs leading-relaxed text-[#4C5C55] sm:pr-32 sm:text-[13px]">
             {section === "journal"
               ? "按天收藏每一张美食、风景与合照贴纸，点击任意贴纸查看细致打卡记录与知伴批注，支持整页导出高清图。"
-              : "只记录你们真正走过的城市与好味道；点进城市可看去过的站点、上传本地照片，或切到「我的手账」按天翻看贴纸。"}
+              : "汇总你的真实归档旅程；当前默认附带南京、广州示例城市方便预览，可随时一键隐藏只看自己的记录。"}
           </p>
 
           {/* 二级功能切换：足迹地图 | 我的手账（活页贴纸本） */}
@@ -1019,21 +1073,26 @@ export function FootprintAtlas({
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-[#244d43] shadow-2xs">
               <Compass size={20} />
             </span>
-            <span className="flex-1">
-              <span className="flex items-center gap-2">
-                <strong className="font-editorial text-base text-[#1B332B]">
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <strong className="font-editorial shrink-0 whitespace-nowrap text-base text-[#1B332B]">
                   {j.city}
                 </strong>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#244D43]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1E594A]">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#244D43]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1E594A]">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2E7D6F]" />
                   进行中
                 </span>
+                {j.date && (
+                  <span className="whitespace-nowrap text-[11px] font-medium text-[#5A6D65]">
+                    {j.date} · #{j.id.slice(-4).toUpperCase()}
+                  </span>
+                )}
               </span>
               <small className="mt-0.5 block text-xs text-[#4A6359]">
                 这趟行程还在路上，点这里继续协作或点亮站点
               </small>
             </span>
-            <span className="shrink-0 rounded-full bg-[#244D43] px-3.5 py-1.5 text-xs font-semibold text-white">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#244D43] px-3 py-1.5 text-xs font-semibold text-white">
               回到行程 →
             </span>
           </Link>
@@ -1059,15 +1118,21 @@ export function FootprintAtlas({
                     <p className="text-xs text-[#606d64]">
                       {hoveredProvince
                         ? `当前指向：${hoveredProvince}${
-                            showDemo && hoveredProvince === "江苏省"
-                              ? " · 点击进入南京市内足迹"
-                              : showDemo && hoveredProvince === "广东省"
-                                ? " · 点击进入广州市内足迹"
-                                : ""
+                            realCities.some(
+                              (c) => matchCityGeo(c)?.provinceName === hoveredProvince
+                            )
+                              ? " · 点击查看你在这趟旅行点亮的足迹与站点"
+                              : showDemo && hoveredProvince === "江苏省"
+                                ? " · 点击进入南京示例足迹"
+                                : showDemo && hoveredProvince === "广东省"
+                                  ? " · 点击进入广州示例足迹"
+                                  : ""
                           }`
-                        : showDemo
-                          ? "点击亮起的「南京」或「广州」（对应省份），进入市内打卡地图"
-                          : "旅行结束并勾选到访地点后，对应城市会在这里点亮"}
+                        : realLitCities.size > 0
+                          ? `已点亮你的真实足迹：${[...realLitCities].join("、")}（点击对应省份或城市标记查看详情与补点亮）`
+                          : showDemo
+                            ? "结束任意城市行程后会自动点亮对应省份；当前可先点击南京/广州示例体验"
+                            : "结束任意一趟旅行后，对应城市与省份会自动在这里点亮"}
                     </p>
                   </div>
                   <button
@@ -1138,6 +1203,10 @@ export function FootprintAtlas({
                           prov.adcode
                         );
                         const isHovered = hoveredProvince === prov.name;
+                        const matchedRealCity =
+                          realCities.find(
+                            (c) => matchCityGeo(c)?.provinceAdcode === prov.adcode
+                          ) ?? null;
                         const clickCity: DemoCityId | null = !showDemo
                           ? null
                           : prov.adcode === "320000"
@@ -1147,7 +1216,7 @@ export function FootprintAtlas({
                               : null;
 
                         let fill = "#e5e0d1";
-                        if (isRealLit) fill = isHovered ? "#4f8d7a" : "#6ba392";
+                        if (isRealLit) fill = isHovered ? "#377362" : "#569683";
                         else if (isDemoLit)
                           fill = isHovered ? "#e69a7f" : "#ecb59e";
                         else if (isHovered) fill = "#dbd5c3";
@@ -1163,14 +1232,15 @@ export function FootprintAtlas({
                             strokeWidth={isDemoLit || isRealLit ? 1.35 : 0.85}
                             strokeLinejoin="round"
                             className={
-                              clickCity
+                              matchedRealCity || clickCity
                                 ? "cursor-pointer transition-colors duration-150"
                                 : "transition-colors duration-150"
                             }
                             onMouseEnter={() => setHoveredProvince(prov.name)}
                             onMouseLeave={() => setHoveredProvince(null)}
                             onClick={() => {
-                              if (clickCity) openDemoCity(clickCity);
+                              if (matchedRealCity) openRealCity(matchedRealCity);
+                              else if (clickCity) openDemoCity(clickCity);
                             }}
                           />
                         );
@@ -1183,28 +1253,30 @@ export function FootprintAtlas({
                         const pillText = `${pin.name} · ${pin.subtitle}`;
                         const pillW = Math.max(74, pillText.length * 9.2 + 16);
                         const isDemo = pin.demoCityId !== null;
+                        const realCityMatch = !isDemo
+                          ? realCities.find((c) => matchCityGeo(c)?.name === pin.name) ?? pin.name
+                          : null;
                         const pinColor = isDemo ? "#d96b4d" : "#286a59";
                         return (
                           <g
                             key={pin.key}
-                            role={isDemo ? "button" : undefined}
-                            tabIndex={isDemo ? 0 : undefined}
+                            role="button"
+                            tabIndex={0}
                             aria-label={
                               isDemo
                                 ? `进入${pin.name}示例足迹地图，已点亮 ${pin.litCount} 处`
-                                : `${pin.name}，${pin.subtitle}`
+                                : `查看${pin.name}真实足迹详情，${pin.subtitle}`
                             }
-                            className={isDemo ? "cursor-pointer" : undefined}
+                            className="cursor-pointer"
                             onClick={() => {
                               if (pin.demoCityId) openDemoCity(pin.demoCityId);
+                              else if (realCityMatch) openRealCity(realCityMatch);
                             }}
                             onKeyDown={(e) => {
-                              if (
-                                pin.demoCityId &&
-                                (e.key === "Enter" || e.key === " ")
-                              ) {
+                              if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
-                                openDemoCity(pin.demoCityId);
+                                if (pin.demoCityId) openDemoCity(pin.demoCityId);
+                                else if (realCityMatch) openRealCity(realCityMatch);
                               }
                             }}
                             onMouseEnter={() =>
@@ -1389,6 +1461,151 @@ export function FootprintAtlas({
                   </div>
                 )}
               </div>
+
+              {/* 真实已点亮城市足迹档案（支持全国任意城市查看站点、事后补点亮与传照片） */}
+              {endedJourneys.length > 0 && (
+                <section
+                  ref={realCityCardRef}
+                  aria-label="你的真实足迹城市"
+                  className="space-y-3 rounded-[26px] border border-[#CFE0D7] bg-gradient-to-br from-[#F2FAF6] via-[#FFFDF9] to-[#FAF6EC] p-5 shadow-[0_8px_24px_rgba(36,77,67,0.06)]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-editorial flex items-center gap-1.5 text-base font-bold text-[#1D352D]">
+                        <MapPin className="h-4 w-4 text-[#286a59]" />
+                        我点亮的真实城市足迹（{realCities.length} 座城市 · {endedJourneys.length} 趟）
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#57665E]">
+                        每结束一趟行程都会自动点亮对应省份；点击下方任意站点可补点亮打卡或上传照片留念。
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRealCity(null)}
+                        className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
+                          selectedRealCity === null
+                            ? "bg-[#244D43] text-white"
+                            : "bg-white text-[#4A5A52] hover:bg-[#EAF2EE]"
+                        }`}
+                      >
+                        全部 ({realCities.length})
+                      </button>
+                      {realCities.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setSelectedRealCity(c)}
+                          className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
+                            selectedRealCity === c
+                              ? "bg-[#244D43] text-white"
+                              : "bg-white text-[#4A5A52] hover:bg-[#EAF2EE]"
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {endedJourneys
+                      .filter(
+                        (j) =>
+                          selectedRealCity === null || j.city === selectedRealCity
+                      )
+                      .map((j) => {
+                        const checkedCount = j.stops.filter((s) => s.visited).length;
+                        const geo = matchCityGeo(j.city);
+                        return (
+                          <div
+                            key={j.id}
+                            className="rounded-2xl border border-[#DCE5DE] bg-white/95 p-4 space-y-3"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-full bg-[#244D43] px-2.5 py-0.5 text-xs font-bold text-white">
+                                  {j.city}
+                                </span>
+                                {geo && (
+                                  <span className="rounded-full bg-[#E8F4EE] px-2 py-0.5 text-[11px] font-medium text-[#1F5E4D]">
+                                    已点亮 {geo.provinceName}
+                                  </span>
+                                )}
+                                <span className="text-xs text-[#66736C]">
+                                  {j.date} · 已点亮 {checkedCount}/{j.stops.length} 站
+                                </span>
+                              </div>
+                              <Link
+                                href={`/trip/${j.id}`}
+                                className="text-xs font-semibold text-[#2E7D6F] hover:underline"
+                              >
+                                回看行程 →
+                              </Link>
+                            </div>
+
+                            {j.stops.length > 0 ? (
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                {j.stops.map((st) => {
+                                  const isBusy =
+                                    togglingRealStop === `${j.id}::${st.key}`;
+                                  return (
+                                    <div
+                                      key={st.key}
+                                      className={`rounded-xl border p-3 transition ${
+                                        st.visited
+                                          ? "border-[#9EC7B7] bg-[#F2FAF6]"
+                                          : "border-[#E5E0D5] bg-[#FAF9F5]"
+                                      }`}
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs font-semibold text-[#21362E]">
+                                            D{st.day} · {st.name}
+                                          </p>
+                                          {st.note && (
+                                            <p className="mt-0.5 text-[11px] text-[#66736C]">
+                                              {st.note}
+                                            </p>
+                                          )}
+                                        </div>
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            void toggleRealJourneyStop(j, st.key)
+                                          }
+                                          className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                                            st.visited
+                                              ? "bg-[#244D43] text-white"
+                                              : "border border-[#2E7D6F] bg-white text-[#2E7D6F] hover:bg-[#EAF4F0]"
+                                          }`}
+                                        >
+                                          {st.visited ? "已点亮 ✓" : "补点亮"}
+                                        </button>
+                                      </div>
+                                      <div className="mt-2">
+                                        <StopAlbum
+                                          trip={j.id}
+                                          stop={st.key}
+                                          initial={st.photos}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-[#6B7771]">
+                                该趟行程已归档并点亮对应省份。
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </section>
+              )}
 
               {/* 足迹可视化图表双卡：100% 已去过构成环 + 各城足迹与月度分布 */}
               {analytics.litSpots > 0 && (

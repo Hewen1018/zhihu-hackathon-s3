@@ -303,6 +303,16 @@ const HZ_STOP_PATTERNS: Array<{
   { re: /院子餐厅|桥西直街/, shortName: "院子餐厅·桥西", lon: 120.1362, lat: 30.3168 },
   { re: /外婆家|西溪天堂/, shortName: "外婆家·西溪天堂", lon: 120.0886, lat: 30.2698 },
   { re: /断桥|白堤|拍晨光|晨光/, shortName: "断桥·白堤", lon: 120.1514, lat: 30.2591 },
+  { re: /平湖秋月/, shortName: "平湖秋月", lon: 120.1469, lat: 30.253 },
+  { re: /灵隐寺|灵隐/, shortName: "灵隐寺", lon: 120.1014, lat: 30.2408 },
+  { re: /法喜寺|法喜讲寺/, shortName: "法喜寺", lon: 120.0956, lat: 30.2286 },
+  { re: /北高峰/, shortName: "北高峰", lon: 120.1058, lat: 30.2485 },
+  { re: /雷峰塔/, shortName: "雷峰塔", lon: 120.1489, lat: 30.2314 },
+  { re: /太子湾/, shortName: "太子湾公园", lon: 120.1419, lat: 30.2288 },
+  { re: /花港观鱼/, shortName: "花港观鱼", lon: 120.1375, lat: 30.2292 },
+  { re: /曲院风荷/, shortName: "曲院风荷", lon: 120.1333, lat: 30.2512 },
+  { re: /苏堤/, shortName: "苏堤", lon: 120.1391, lat: 30.2422 },
+  { re: /九溪/, shortName: "九溪烟树", lon: 120.119, lat: 30.197 },
   { re: /片儿川|面馆|湖滨沿湖顺路简餐|杭帮家常面/, shortName: "湖滨午餐/面馆", lon: 120.1612, lat: 30.2508 },
   { re: /前半段|西湖湖畔平路慢逛/, shortName: "西湖湖畔慢逛", lon: 120.1574, lat: 30.2486 },
   { re: /树荫茶座|临湖长椅|歇脚点/, shortName: "湖畔茶座歇脚", lon: 120.1566, lat: 30.2458 },
@@ -324,28 +334,110 @@ export function extractHangzhouMappedStops(days: DayPlan[]): MappedPlanStop[] {
   for (const d of days) {
     for (const s of d.stops) {
       if (s.walkStatus === "blocked") continue;
-      const matched = HZ_STOP_PATTERNS.find((p) => p.re.test(s.name));
-      const fallback =
-        d.day === 1
-          ? { shortName: s.name.slice(0, 8), lon: 120.159, lat: 30.249 }
-          : d.day === 2
-            ? { shortName: s.name.slice(0, 8), lon: 120.146, lat: 30.295 }
-            : { shortName: s.name.slice(0, 8), lon: 120.125, lat: 30.26 };
-      const chosen = matched ?? fallback;
+
+      // 1) 绝对优先使用高德/地标库核验回来的真实经纬度（严禁丢弃真实坐标！）
+      let lon: number | null = null;
+      let lat: number | null = null;
+      let shortName = s.name.slice(0, 10);
+
+      if (s.poi?.location && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(s.poi.location)) {
+        const [rawLon, rawLat] = s.poi.location.split(",").map(Number);
+        if (Number.isFinite(rawLon) && Number.isFinite(rawLat)) {
+          lon = rawLon;
+          lat = rawLat;
+          shortName = (s.poiName || s.name).slice(0, 10);
+        }
+      }
+
+      // 2) 其次匹配已核验的杭州地标坐标表
+      if (lon === null || lat === null) {
+        const matched = HZ_STOP_PATTERNS.find((p) => p.re.test(s.name));
+        if (matched) {
+          lon = matched.lon;
+          lat = matched.lat;
+          shortName = matched.shortName;
+        }
+      }
+
+      // 3) 查不到真实坐标的站点绝不塞假坐标算“步行12分钟”，直接跳过距离估算！
+      if (lon === null || lat === null) continue;
+
       list.push({
         key: `${d.day}:${s.id}`,
         id: s.id,
         day: d.day,
         time: s.time,
         name: s.name,
-        shortName: chosen.shortName,
+        shortName,
         category: s.category,
-        lon: chosen.lon,
-        lat: chosen.lat,
+        lon,
+        lat,
       });
     }
   }
   return list;
+}
+
+export function extractAnyCityMappedStops(
+  days: DayPlan[],
+  city: string
+): MappedPlanStop[] {
+  if (isHangzhouCity(city)) {
+    return extractHangzhouMappedStops(days);
+  }
+  const list: MappedPlanStop[] = [];
+  for (const d of days) {
+    for (const s of d.stops) {
+      if (!s.poi?.location) continue;
+      const parts = s.poi.location.split(",").map(Number);
+      if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) {
+        continue;
+      }
+      const rawLabel = (s.poiName || s.name).replace(/[（(].*?[)）]/g, "").trim();
+      const shortName = rawLabel.length > 9 ? `${rawLabel.slice(0, 9)}…` : rawLabel;
+      list.push({
+        key: `${d.day}:${s.id}`,
+        id: s.id,
+        day: d.day,
+        time: s.time,
+        name: s.name,
+        shortName,
+        category: s.category,
+        lon: parts[0],
+        lat: parts[1],
+      });
+    }
+  }
+  return list;
+}
+
+export function resolveUniversalStayAnchor(
+  lodging: TripLodging | undefined,
+  city: string
+): ResolvedHzAnchor | null {
+  if (!lodging || lodging.status !== "booked") return null;
+  if (isHangzhouCity(city)) {
+    return resolveHangzhouStayAnchor(lodging);
+  }
+  if (
+    typeof lodging.hotelLon === "number" &&
+    typeof lodging.hotelLat === "number" &&
+    Number.isFinite(lodging.hotelLon) &&
+    Number.isFinite(lodging.hotelLat) &&
+    lodging.hotelName
+  ) {
+    const name = lodging.hotelName.trim();
+    return {
+      label: name,
+      shortLabel: name.length > 7 ? `${name.slice(0, 7)}…` : name,
+      address: lodging.hotelAddress || `${city}市区酒店`,
+      metroHint: "按酒店真实经纬度测算至各景点距离",
+      lon: lodging.hotelLon,
+      lat: lodging.hotelLat,
+      hotel: null,
+    };
+  }
+  return null;
 }
 
 export function haversineKm(
@@ -467,6 +559,24 @@ export function resolveHangzhouStayAnchor(
   lodging: TripLodging | undefined
 ): ResolvedHzAnchor | null {
   if (!lodging || lodging.status !== "booked") return null;
+  if (
+    typeof lodging.hotelLon === "number" &&
+    typeof lodging.hotelLat === "number" &&
+    Number.isFinite(lodging.hotelLon) &&
+    Number.isFinite(lodging.hotelLat) &&
+    lodging.hotelName
+  ) {
+    const name = lodging.hotelName.trim();
+    return {
+      label: name,
+      shortLabel: name.length > 7 ? `${name.slice(0, 7)}…` : name,
+      address: lodging.hotelAddress || "按飞猪酒店真实定位计算",
+      metroHint: "按酒店真实经纬度测算至各景点距离",
+      lon: lodging.hotelLon,
+      lat: lodging.hotelLat,
+      hotel: null,
+    };
+  }
   if (lodging.hotelId === "custom" || (!lodging.hotelId && lodging.hotelName)) {
     const zone =
       HANGZHOU_STAY_ZONES.find((z) => z.id === lodging.zoneId) ??
@@ -630,7 +740,10 @@ export function sanitizeTripLodging(
   let hotelId = base.hotelId ?? null;
   if (raw.hotelId === null || raw.hotelId === "custom") {
     hotelId = raw.hotelId;
-  } else if (typeof raw.hotelId === "string" && VALID_HZ_HOTEL_IDS.has(raw.hotelId)) {
+  } else if (
+    typeof raw.hotelId === "string" &&
+    (VALID_HZ_HOTEL_IDS.has(raw.hotelId) || /^(?:fliggy|amap)-[A-Za-z0-9_-]+$/.test(raw.hotelId))
+  ) {
     hotelId = raw.hotelId;
   }
 
@@ -638,6 +751,42 @@ export function sanitizeTripLodging(
     typeof raw.hotelName === "string"
       ? raw.hotelName.trim().slice(0, 48)
       : (base.hotelName ?? "");
+
+  const hotelLon =
+    typeof raw.hotelLon === "number" && Number.isFinite(raw.hotelLon)
+      ? raw.hotelLon
+      : raw.hotelLon === null
+        ? null
+        : (base.hotelLon ?? null);
+
+  const hotelLat =
+    typeof raw.hotelLat === "number" && Number.isFinite(raw.hotelLat)
+      ? raw.hotelLat
+      : raw.hotelLat === null
+        ? null
+        : (base.hotelLat ?? null);
+
+  const hotelAddress =
+    typeof raw.hotelAddress === "string"
+      ? raw.hotelAddress.trim().slice(0, 120)
+      : (base.hotelAddress ?? "");
+
+  const roomSharing =
+    raw.roomSharing === "same_gender_share" ||
+    raw.roomSharing === "mixed_split" ||
+    raw.roomSharing === "single_rooms"
+      ? raw.roomSharing
+      : (base.roomSharing ?? "same_gender_share");
+
+  const maleCount =
+    typeof raw.maleCount === "number" && Number.isFinite(raw.maleCount)
+      ? Math.max(0, Math.min(5, Math.round(raw.maleCount)))
+      : base.maleCount;
+
+  const femaleCount =
+    typeof raw.femaleCount === "number" && Number.isFinite(raw.femaleCount)
+      ? Math.max(0, Math.min(5, Math.round(raw.femaleCount)))
+      : base.femaleCount;
 
   const zoneId =
     typeof raw.zoneId === "string" && VALID_HZ_ZONE_IDS.has(raw.zoneId)
@@ -664,9 +813,15 @@ export function sanitizeTripLodging(
     status,
     hotelId,
     hotelName,
+    hotelLon,
+    hotelLat,
+    hotelAddress,
     zoneId,
     nights,
     preferredTransitBySpot,
+    roomSharing,
+    maleCount,
+    femaleCount,
   };
 }
 

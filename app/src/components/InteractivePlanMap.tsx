@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BedDouble,
   Car,
@@ -21,13 +21,14 @@ import {
   TrainFront,
   Utensils,
 } from "lucide-react";
+import { useFoxCompanion } from "@/components/FoxCompanionProvider";
 import { HANGZHOU_DISTRICTS_GEO } from "@/lib/hangzhouMapData";
 import {
   buildAmapUrl,
   estimateHangzhouTransit,
-  extractHangzhouMappedStops,
+  extractAnyCityMappedStops,
   isHangzhouCity,
-  resolveHangzhouStayAnchor,
+  resolveUniversalStayAnchor,
 } from "@/lib/hangzhouLodging";
 import { JournalCardMaker } from "@/components/JournalCardMaker";
 import { getDefaultSpotPhoto } from "@/lib/journalCard";
@@ -272,7 +273,12 @@ export function InteractivePlanMap({
   busyKey = null,
   heading = "随行点亮地图",
 }: InteractivePlanMapProps) {
+  const { say } = useFoxCompanion();
   const isHz = isHangzhouCity(trip.city);
+  const [livePhotoMap, setLivePhotoMap] = useState<
+    Record<string, { photoUrl: string | null; rankBadge: string | null }>
+  >({});
+  const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [pickedPlanId, setPickedPlanId] = useState<string>(
     forcedPlan?.id || trip.activePlanId || trip.plans[0]?.id || ""
   );
@@ -302,8 +308,8 @@ export function InteractivePlanMap({
 
   const allStations: RichStation[] = useMemo(() => {
     if (!activePlan) return [];
-    const hzMapped = isHz ? extractHangzhouMappedStops(activePlan.days) : [];
-    const hzByKey = new Map(hzMapped.map((m) => [m.key, m]));
+    const mapped = extractAnyCityMappedStops(activePlan.days, trip.city);
+    const mappedByKey = new Map(mapped.map((m) => [m.key, m]));
     const out: RichStation[] = [];
     let g = 0;
     for (const d of activePlan.days) {
@@ -313,7 +319,7 @@ export function InteractivePlanMap({
         g += 1;
         inDay += 1;
         const key = `${d.day}:${s.id}`;
-        const m = hzByKey.get(key);
+        const m = mappedByKey.get(key);
         out.push({
           key,
           day: d.day,
@@ -322,14 +328,14 @@ export function InteractivePlanMap({
           orderInDay: inDay,
           globalOrder: g,
           stop: s,
-          shortName: m ? m.shortName : buildGenericShortName(s.name),
-          lon: m?.lon ?? 120.16,
-          lat: m?.lat ?? 30.255,
+          shortName: m ? m.shortName : buildGenericShortName(s.poiName || s.name),
+          lon: m?.lon ?? NaN,
+          lat: m?.lat ?? NaN,
         });
       }
     }
     return out;
-  }, [activePlan, isHz]);
+  }, [activePlan, trip.city]);
 
   const visibleStations = useMemo(() => {
     if (selectedDay === "all") return allStations;
@@ -342,9 +348,49 @@ export function InteractivePlanMap({
     return visibleStations[0] ?? allStations[0] ?? null;
   }, [allStations, selectedKey, visibleStations]);
 
+  // 自动按「当前城市 + 当前站点」联网筛选真实高清实景图（飞猪 search-poi / 高德实景图，客户端按 key 缓存）
+  const livePhotoKey = currentStation
+    ? `${trip.city}::${currentStation.stop.poiName || currentStation.stop.name}::${currentStation.stop.category}`
+    : "";
+  const livePhotoEntry = livePhotoKey ? livePhotoMap[livePhotoKey] : undefined;
+
+  useEffect(() => {
+    if (!currentStation || !livePhotoKey || livePhotoMap[livePhotoKey] !== undefined) {
+      return;
+    }
+    let alive = true;
+    const ctrl = new AbortController();
+    const qs = new URLSearchParams({
+      city: trip.city,
+      name: currentStation.stop.poiName || currentStation.stop.name,
+      category: currentStation.stop.category,
+    });
+    fetch(`/api/spots/photo?${qs.toString()}`, { signal: ctrl.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: { photoUrl?: string | null; rankBadge?: string | null } | null
+        ) => {
+          if (!alive) return;
+          setLivePhotoMap((prev) => ({
+            ...prev,
+            [livePhotoKey]: {
+              photoUrl: data?.photoUrl ?? null,
+              rankBadge: data?.rankBadge ?? null,
+            },
+          }));
+        }
+      )
+      .catch(() => {});
+    return () => {
+      alive = false;
+      ctrl.abort();
+    };
+  }, [currentStation, livePhotoKey, livePhotoMap, trip.city]);
+
   const stayAnchor = useMemo(
-    () => (isHz ? resolveHangzhouStayAnchor(trip.lodging) : null),
-    [isHz, trip.lodging]
+    () => resolveUniversalStayAnchor(trip.lodging, trip.city),
+    [trip.city, trip.lodging]
   );
 
   // 准备清单总统计（基于当前选中的天或全程）
@@ -379,26 +425,44 @@ export function InteractivePlanMap({
   const svgW = 720;
   const svgH = 390;
 
-  // 杭州：按当前选中天自动拉近缩放（同时轻微纳入附近的西湖/大运河以便辨识）
+  // 全国通用真实地理投影：只要当天站点包含真实经纬度（杭州及其他任意城市均适用），按真实方位等比缩放
+  const hasRealGeo = useMemo(
+    () =>
+      visibleStations.filter(
+        (s) => Number.isFinite(s.lon) && Number.isFinite(s.lat)
+      ).length >= 2,
+    [visibleStations]
+  );
+
   const hzProjection = useMemo(() => {
-    if (!isHz || visibleStations.length === 0) return null;
-    const cosLat = Math.cos((30.27 * Math.PI) / 180);
-    const lons = visibleStations.map((s) => s.lon);
-    const lats = visibleStations.map((s) => s.lat);
+    if (!hasRealGeo && !isHz) return null;
+    const valid = visibleStations.filter(
+      (s) => Number.isFinite(s.lon) && Number.isFinite(s.lat)
+    );
+    if (valid.length === 0) return null;
+    const avgLat = valid.reduce((sum, s) => sum + s.lat, 0) / valid.length;
+    const cosLat = Math.cos((avgLat * Math.PI) / 180);
+    const lons = valid.map((s) => s.lon);
+    const lats = valid.map((s) => s.lat);
     if (stayAnchor) {
-      // 若酒店离当天主景点不太远（<= 5km），顺便框进画布
-      const nearDay = visibleStations.some(
-        (s) => Math.hypot((s.lon - stayAnchor.lon) * 96, (s.lat - stayAnchor.lat) * 111) <= 5.2
+      const nearDay = valid.some(
+        (s) =>
+          Math.hypot(
+            (s.lon - stayAnchor.lon) * 111 * cosLat,
+            (s.lat - stayAnchor.lat) * 111
+          ) <= 8
       );
       if (nearDay || selectedDay === "all") {
         lons.push(stayAnchor.lon);
         lats.push(stayAnchor.lat);
       }
     }
-    const nearLake = visibleStations.some((s) => s.lat < 30.275 && s.lon > 120.11);
-    if (nearLake) {
-      lons.push(120.132, 120.168);
-      lats.push(30.236, 30.261);
+    if (isHz) {
+      const nearLake = valid.some((s) => s.lat < 30.275 && s.lon > 120.11);
+      if (nearLake) {
+        lons.push(120.132, 120.168);
+        lats.push(30.236, 30.261);
+      }
     }
     const minLo = Math.min(...lons);
     const maxLo = Math.max(...lons);
@@ -420,20 +484,28 @@ export function InteractivePlanMap({
       x: Number((ox + (lon - lo0) * cosLat * sc).toFixed(1)),
       y: Number((oy + (la1 - lat) * sc).toFixed(1)),
     });
-  }, [isHz, selectedDay, stayAnchor, visibleStations]);
+  }, [hasRealGeo, isHz, selectedDay, stayAnchor, visibleStations]);
 
-  // 给过近的杭州站点做微小视觉防重叠偏移（不改真实坐标，仅防两个圆点完全重合）
+  // 给过近的站点做微小视觉防重叠偏移（不改真实坐标，仅防圆点完全重合）
   const stationPositions = useMemo(() => {
     const out: Record<string, { x: number; y: number }> = {};
-    if (isHz && hzProjection) {
+    if (hzProjection) {
+      const valid = visibleStations.filter(
+        (s) => Number.isFinite(s.lon) && Number.isFinite(s.lat)
+      );
+      const fallbackLon = valid[0]?.lon ?? 120.16;
+      const fallbackLat = valid[0]?.lat ?? 30.255;
       const placed: Array<{ x: number; y: number }> = [];
       for (const st of visibleStations) {
-        let { x, y } = hzProjection(st.lon, st.lat);
+        let { x, y } = hzProjection(
+          Number.isFinite(st.lon) ? st.lon : fallbackLon,
+          Number.isFinite(st.lat) ? st.lat : fallbackLat
+        );
         for (let iter = 0; iter < 6; iter++) {
-          const hit = placed.find((p) => Math.hypot(p.x - x, p.y - y) < 30);
+          const hit = placed.find((p) => Math.hypot(p.x - x, p.y - y) < 32);
           if (!hit) break;
-          const angle = (iter * 1.15) + 0.5;
-          x = Number(Math.max(48, Math.min(svgW - 48, x + Math.cos(angle) * 26)).toFixed(1));
+          const angle = iter * 1.15 + 0.5;
+          x = Number(Math.max(48, Math.min(svgW - 48, x + Math.cos(angle) * 28)).toFixed(1));
           y = Number(Math.max(64, Math.min(svgH - 42, y + Math.sin(angle) * 24)).toFixed(1));
         }
         placed.push({ x, y });
@@ -442,7 +514,7 @@ export function InteractivePlanMap({
       return out;
     }
 
-    // 非杭州任意城市：美观蛇形手绘小径坐标
+    // 无真实坐标兜底：美观蛇形手绘小径
     const n = Math.max(1, visibleStations.length);
     const padX = 95;
     const usableW = svgW - padX * 2;
@@ -454,10 +526,10 @@ export function InteractivePlanMap({
       out[st.key] = { x, y };
     });
     return out;
-  }, [hzProjection, isHz, visibleStations]);
+  }, [hzProjection, visibleStations]);
 
   const hotelScreenPos = useMemo(() => {
-    if (!isHz || !hzProjection || !stayAnchor) return null;
+    if (!hzProjection || !stayAnchor) return null;
     const p = hzProjection(stayAnchor.lon, stayAnchor.lat);
     if (p.x < 18 || p.x > svgW - 18 || p.y < 32 || p.y > svgH - 18) return null;
     return p;
@@ -499,7 +571,10 @@ export function InteractivePlanMap({
     : null;
   const currentLit = currentStation ? visitedSet.has(currentStation.key) : false;
   const currentTransit =
-    isHz && stayAnchor && currentStation
+    stayAnchor &&
+    currentStation &&
+    Number.isFinite(currentStation.lon) &&
+    Number.isFinite(currentStation.lat)
       ? estimateHangzhouTransit(
           stayAnchor.lon,
           stayAnchor.lat,
@@ -1319,22 +1394,35 @@ export function InteractivePlanMap({
               : "overflow-hidden border-t border-[#EAE3D6]"
           }
         >
-          {/* 顶部柔和实景氛围封面 */}
+          {/* 顶部柔和实景氛围封面（优先使用飞猪/高德自动匹配的真实城市实景图，异常自动回退本地城图） */}
           <div className="relative h-36 w-full overflow-hidden bg-[#ECE6DA] sm:h-40">
-            <img
-              src={getDefaultSpotPhoto(
+            {(() => {
+              const fallbackUrl = getDefaultSpotPhoto(
                 trip.city,
                 currentStation.stop.name,
                 currentStation.stop.category
-              )}
-              alt={currentStation.shortName}
-              className="h-full w-full object-cover"
-            />
+              );
+              const candidateUrl = livePhotoEntry?.photoUrl || null;
+              const useLive = Boolean(candidateUrl && !failedPhotoUrls[candidateUrl]);
+              const activeSrc = useLive ? candidateUrl! : fallbackUrl;
+              return (
+                <img
+                  src={activeSrc}
+                  alt={currentStation.shortName}
+                  onError={() => {
+                    if (candidateUrl && useLive) {
+                      setFailedPhotoUrls((prev) => ({ ...prev, [candidateUrl]: true }));
+                    }
+                  }}
+                  className="h-full w-full object-cover transition-opacity duration-300"
+                />
+              );
+            })()}
             <div
               aria-hidden="true"
               className="absolute inset-0 bg-gradient-to-t from-[#162721]/78 via-[#162721]/20 to-transparent"
             />
-            <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 text-[10.5px]">
+            <div className="absolute top-3 left-3 flex max-w-[65%] flex-wrap items-center gap-1.5 text-[10.5px]">
               <span className="rounded-full bg-[#FFFDF8]/92 px-2.5 py-0.5 font-semibold text-[#1E352D] backdrop-blur-xs">
                 第 {currentStation.day} 天 · 第 {currentStation.orderInDay} 站
               </span>
@@ -1349,19 +1437,34 @@ export function InteractivePlanMap({
                   <Utensils size={10} />
                 )}
                 {currentStation.stop.category === "meal"
-                  ? "美食餐厅"
+                  ? "美食"
                   : currentStation.stop.category === "rest"
                     ? "歇脚"
                     : currentStation.stop.category === "indoor"
                       ? "室内"
                       : "景点"}
               </span>
+              {livePhotoEntry?.rankBadge && (
+                <span className="truncate rounded-full bg-[#244D43]/88 px-2 py-0.5 text-[10px] font-medium text-[#FAF8F2] backdrop-blur-xs">
+                  {livePhotoEntry.rankBadge}
+                </span>
+              )}
             </div>
 
             <button
               type="button"
               disabled={busyKey === currentStation.key}
-              onClick={() => void onToggleStop(currentStation.key)}
+              onClick={() => {
+                const willLight = !currentLit;
+                void onToggleStop(currentStation.key);
+                if (willLight) {
+                  say(
+                    `「${currentStation.shortName}」已点亮！${trip.city}这一站走完啦，要是走累了或想改下一站随时跟我说。`,
+                    "present",
+                    { speak: false }
+                  );
+                }
+              }}
               className={`absolute top-3 right-3 inline-flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-semibold shadow-sm backdrop-blur-xs transition disabled:opacity-50 ${
                 currentLit
                   ? "bg-[#FFFDF8]/95 text-[#1F594A] hover:bg-white"
@@ -1410,29 +1513,29 @@ export function InteractivePlanMap({
             </div>
           </div>
 
-          {/* 门票 / 预约 / 步行 / 花费速览 */}
-          <div className="flex flex-wrap gap-2 text-[11px]">
+          {/* 门票 / 预约 / 步行 / 花费速览（手机端更紧凑不碎裂） */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-medium ${
+              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 leading-snug font-medium ${
                 currentGuide.needsReservation
                   ? "border border-[#EFCAB8] bg-[#FDF1EA] text-[#9E4225]"
                   : "border border-[#DCE3DA] bg-[#F5F7F3] text-[#3F5148]"
               }`}
             >
-              <Ticket size={12} />
-              {currentGuide.ticketSummary}
+              <Ticket size={12} className="shrink-0" />
+              <span>{currentGuide.ticketSummary}</span>
             </span>
             {typeof currentStation.stop.walkMinutes === "number" && (
-              <span className="inline-flex items-center gap-1 rounded-xl border border-[#DCE3DA] bg-[#F5F7F3] px-3 py-1.5 text-[#3F5148]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#DCE3DA] bg-[#F5F7F3] px-2.5 py-1.5 text-[#3F5148]">
                 <Footprints size={12} />
-                本段步行约 {currentStation.stop.walkMinutes} 分钟
+                步行约 {currentStation.stop.walkMinutes} 分钟
               </span>
             )}
             <a
               href={buildAmapUrl(trip.city, currentStation.shortName)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-xl border border-[#C9DDD4] bg-[#EEF7F4] px-3 py-1.5 font-medium text-[#236153] hover:bg-[#E1F0EA]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C9DDD4] bg-[#EEF7F4] px-2.5 py-1.5 font-medium text-[#236153] hover:bg-[#E1F0EA]"
             >
               <Navigation size={11} />
               高德查导航
@@ -1485,13 +1588,19 @@ export function InteractivePlanMap({
             }}
           />
 
-          {/* 怎么逛 & 好玩的建议 */}
+          {/* 怎么逛 & 好玩的建议（自动去重，避免重复子弹项） */}
           <div className="space-y-1.5 rounded-2xl bg-[#F6F4EC] p-3.5">
             <p className="text-xs font-bold text-[#25362F]">这一站怎么玩 / 建议</p>
             <ul className="space-y-1 text-xs leading-relaxed text-[#46534C]">
-              {currentGuide.highlights.map((tip, i) => (
-                <li key={`hl-${i}`}>• {tip}</li>
-              ))}
+              {currentGuide.highlights
+                .filter(
+                  (tip) =>
+                    !currentStation.stop.zhihuTip ||
+                    tip.trim() !== currentStation.stop.zhihuTip.trim()
+                )
+                .map((tip, i) => (
+                  <li key={`hl-${i}`}>• {tip}</li>
+                ))}
               {currentStation.stop.zhihuTip && (
                 <li className="text-[#2E6254]">
                   • {currentStation.stop.zhihuTip}

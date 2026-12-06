@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BedDouble,
   Car,
@@ -9,26 +9,38 @@ import {
   ChevronUp,
   ExternalLink,
   Footprints,
+  Loader2,
   MapPin,
   Navigation,
   RefreshCw,
   Sparkles,
   TrainFront,
+  Users,
 } from "lucide-react";
 import { HotelSearchPicker } from "./HotelSearchPicker";
+import type {
+  FlyaiRecommendResult,
+  FlyaiRecommendedHotel,
+} from "@/lib/flyaiHotels";
 import {
   buildAmapUrl,
   buildCtripHotelUrl,
   estimateHangzhouTransit,
-  extractHangzhouMappedStops,
+  extractAnyCityMappedStops,
   isHangzhouCity,
   recommendHangzhouHotels,
-  resolveHangzhouStayAnchor,
+  resolveUniversalStayAnchor,
   type HangzhouHotel,
   type HotelBudgetBand,
   type MappedPlanStop,
 } from "@/lib/hangzhouLodging";
-import type { PlanOption, PublicTripView, TransitMode, TripLodging } from "@/lib/types";
+import type {
+  PlanOption,
+  PublicTripView,
+  RoomSharingPreference,
+  TransitMode,
+  TripLodging,
+} from "@/lib/types";
 
 interface TripHotelPanelProps {
   trip: PublicTripView;
@@ -151,6 +163,11 @@ export function TripHotelPanel({
     defaultPlanId || trip.activePlanId || trip.plans[0]?.id || ""
   );
   const [budgetBand, setBudgetBand] = useState<HotelBudgetBand>("all");
+  const [flyaiSort, setFlyaiSort] = useState<"distance_asc" | "price_asc">(
+    "distance_asc"
+  );
+  const [flyaiData, setFlyaiData] = useState<FlyaiRecommendResult | null>(null);
+  const [flyaiLoading, setFlyaiLoading] = useState<boolean>(false);
   const [selectedStopKey, setSelectedStopKey] = useState<string>("");
   const [highlightedHotelId, setHighlightedHotelId] = useState<string | null>(
     null
@@ -158,6 +175,66 @@ export function TripHotelPanel({
   const [customNameDraft, setCustomNameDraft] = useState<string>(
     lodging.hotelName ?? ""
   );
+
+  const roomSharing: RoomSharingPreference =
+    lodging.roomSharing ?? "same_gender_share";
+  const safeMaleCount =
+    typeof lodging.maleCount === "number" && Number.isFinite(lodging.maleCount)
+      ? Math.max(0, Math.min(trip.expectedCount, lodging.maleCount))
+      : Math.max(1, Math.floor(trip.expectedCount / 2));
+  const safeFemaleCount = Math.max(0, trip.expectedCount - safeMaleCount);
+
+  useEffect(() => {
+    if (lodging.status !== "unbooked") return;
+    let alive = true;
+    const ctrl = new AbortController();
+    setFlyaiLoading(true);
+    const params = new URLSearchParams({
+      planId: selectedPlanId || trip.activePlanId || trip.plans[0]?.id || "",
+      budgetBand,
+      sort: flyaiSort,
+      roomSharing,
+    });
+    if (roomSharing === "mixed_split") {
+      params.set("maleCount", String(safeMaleCount));
+      params.set("femaleCount", String(safeFemaleCount));
+    }
+    fetch(`/api/trips/${trip.id}/hotels/recommend?${params.toString()}`, {
+      signal: ctrl.signal,
+      headers:
+        trip.mode === "demo"
+          ? { "x-member-id": trip.actorMemberId }
+          : undefined,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: FlyaiRecommendResult | null) => {
+        if (!alive) return;
+        setFlyaiData(data);
+        setFlyaiLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setFlyaiLoading(false);
+      });
+    return () => {
+      alive = false;
+      ctrl.abort();
+    };
+  }, [
+    trip.id,
+    trip.mode,
+    trip.actorMemberId,
+    trip.activePlanId,
+    trip.plans,
+    selectedPlanId,
+    lodging.status,
+    lodging.nights,
+    budgetBand,
+    flyaiSort,
+    roomSharing,
+    safeMaleCount,
+    safeFemaleCount,
+  ]);
 
   const activePlan: PlanOption | undefined = useMemo(
     () =>
@@ -168,8 +245,8 @@ export function TripHotelPanel({
   );
 
   const mappedStops: MappedPlanStop[] = useMemo(
-    () => (isHz && activePlan ? extractHangzhouMappedStops(activePlan.days) : []),
-    [activePlan, isHz]
+    () => (activePlan ? extractAnyCityMappedStops(activePlan.days, trip.city) : []),
+    [activePlan, trip.city]
   );
 
   const activeStop: MappedPlanStop | null = useMemo(
@@ -181,8 +258,8 @@ export function TripHotelPanel({
   );
 
   const anchor = useMemo(
-    () => (isHz ? resolveHangzhouStayAnchor(lodging) : null),
-    [isHz, lodging]
+    () => resolveUniversalStayAnchor(lodging, trip.city),
+    [lodging, trip.city]
   );
 
   const recommendations = useMemo(
@@ -276,9 +353,39 @@ export function TripHotelPanel({
       status: "booked",
       hotelId: hotel.id,
       hotelName: hotel.name,
+      hotelLon: hotel.lon,
+      hotelLat: hotel.lat,
+      hotelAddress: hotel.address,
     });
     setHighlightedHotelId(null);
   }
+
+  function selectFlyaiHotel(hotel: FlyaiRecommendedHotel) {
+    void onUpdateLodging({
+      status: "booked",
+      hotelId: `fliggy-${hotel.shId}`,
+      hotelName: hotel.name,
+      hotelLon: hotel.lon,
+      hotelLat: hotel.lat,
+      hotelAddress: hotel.address,
+    });
+    setHighlightedHotelId(null);
+  }
+
+  const liveMapHotels = useMemo(() => {
+    if (
+      flyaiData?.source === "fliggy_live" &&
+      flyaiData.hotels.length > 0
+    ) {
+      return flyaiData.hotels
+        .filter((h) => h.lon !== null && h.lat !== null)
+        .slice(0, 3)
+        .map((h) => ({ id: `fliggy-${h.shId}`, lon: h.lon!, lat: h.lat! }));
+    }
+    return recommendations
+      .slice(0, 3)
+      .map((r) => ({ id: r.hotel.id, lon: r.hotel.lon, lat: r.hotel.lat }));
+  }, [flyaiData, recommendations]);
 
   // 杭州路线与酒店示意地图投影
   const svgW = 640;
@@ -290,12 +397,12 @@ export function TripHotelPanel({
     }));
     if (anchor) pts.push({ lon: anchor.lon, lat: anchor.lat });
     if (lodging.status === "unbooked") {
-      for (const r of recommendations.slice(0, 3)) {
-        pts.push({ lon: r.hotel.lon, lat: r.hotel.lat });
+      for (const h of liveMapHotels) {
+        pts.push({ lon: h.lon, lat: h.lat });
       }
     }
     return pts;
-  }, [anchor, lodging.status, mappedStops, recommendations]);
+  }, [anchor, liveMapHotels, lodging.status, mappedStops]);
 
   const projectHz = useMemo(
     () => makeHzProjector(mapPoints, svgW, svgH),
@@ -809,16 +916,16 @@ export function TripHotelPanel({
 
                 {/* 未订酒店：前 3 家推荐 H1–H3 */}
                 {lodging.status === "unbooked" &&
-                  recommendations.slice(0, 3).map((rec, idx) => {
-                    const hp = projectHz(rec.hotel.lon, rec.hotel.lat);
+                  liveMapHotels.map((rec, idx) => {
+                    const hp = projectHz(rec.lon, rec.lat);
                     const ox = idx === 1 ? 14 : idx === 2 ? -14 : 0;
                     const oy = idx === 1 ? -10 : idx === 2 ? 10 : 0;
-                    const isHi = highlightedHotelId === rec.hotel.id;
+                    const isHi = highlightedHotelId === rec.id;
                     return (
                       <g
-                        key={rec.hotel.id}
+                        key={rec.id}
                         className="cursor-pointer"
-                        onMouseEnter={() => setHighlightedHotelId(rec.hotel.id)}
+                        onMouseEnter={() => setHighlightedHotelId(rec.id)}
                         onMouseLeave={() => setHighlightedHotelId(null)}
                       >
                         <rect
@@ -848,69 +955,12 @@ export function TripHotelPanel({
             </div>
           )}
 
-          {/* ==================== 非杭州城市兜底（不瞎编酒店和票价） ==================== */}
-          {!isHz && lodging.status !== "unset" && (
-            <div className="space-y-3 rounded-2xl border border-[#E5DFD3] bg-[#FAF8F4] p-4 text-xs text-[#4C5952]">
-              {lodging.status === "booked" ? (
-                <>
-                  <label className="block font-semibold text-[#242B28]">
-                    已预订的{trip.city}酒店（可直接输入搜索或填写）
-                  </label>
-                  <HotelSearchPicker
-                    compact
-                    city={trip.city}
-                    hotelId={lodging.hotelId}
-                    hotelName={lodging.hotelName}
-                    zoneId={lodging.zoneId}
-                    onChange={(next) => {
-                      setCustomNameDraft(next.hotelName);
-                      void onUpdateLodging({
-                        hotelId: next.hotelId,
-                        hotelName: next.hotelName,
-                        zoneId: next.zoneId,
-                      });
-                    }}
-                  />
-                  <p className="text-[11px] text-[#6A756E]">
-                    当前内置的精细地铁/出租车票价估算仅覆盖演示城市杭州；{trip.city}的实时车费与耗时请直接点上方高德地图核对，避免编造不准的数字。
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="leading-relaxed">
-                    当前内置的核验酒店清单仅覆盖演示城市杭州。为避免编造{trip.city}的房价与空房，你可以直接前往携程或高德按行程片区查看实时房源：
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href={buildCtripHotelUrl(trip.city, `${trip.city} 酒店`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#E07A5F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#C96449]"
-                    >
-                      去携程查{trip.city}酒店
-                      <ExternalLink size={12} />
-                    </a>
-                    <a
-                      href={buildAmapUrl(trip.city, "市中心 酒店")}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4CFC2] bg-white px-3.5 py-2 text-xs font-medium text-[#242B28]"
-                    >
-                      高德看附近位置
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* ==================== 杭州 · 分支 A：已订好酒店 ==================== */}
-          {isHz && lodging.status === "booked" && anchor && (
+          {/* ==================== 全城市 · 分支 A：已订好酒店 ==================== */}
+          {lodging.status === "booked" && (
             <div className="space-y-3.5 border-t border-[#EFE9DC] pt-3.5">
               <div className="space-y-2.5">
                 <label className="block text-xs font-semibold text-[#242B28]">
-                  选择、搜索或自己填写你预订的杭州酒店
+                  选择、搜索或填写你预订的{trip.city}酒店
                 </label>
                 <HotelSearchPicker
                   city={trip.city}
@@ -923,11 +973,14 @@ export function TripHotelPanel({
                       hotelId: next.hotelId,
                       hotelName: next.hotelName,
                       zoneId: next.zoneId,
+                      ...(next.hotelLon !== undefined ? { hotelLon: next.hotelLon } : {}),
+                      ...(next.hotelLat !== undefined ? { hotelLat: next.hotelLat } : {}),
+                      ...(next.hotelAddress !== undefined ? { hotelAddress: next.hotelAddress } : {}),
                     });
                   }}
                 />
 
-                {onReplanForHotel && trip.plans.length > 0 && (
+                {isHz && onReplanForHotel && trip.plans.length > 0 && anchor && (
                   <div
                     className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
                       trip.needsRecheck
@@ -937,7 +990,7 @@ export function TripHotelPanel({
                   >
                     <span className="min-w-0 flex-1 text-[11px] leading-relaxed">
                       {trip.needsRecheck
-                        ? `酒店已更新为「${anchor.shortLabel}」，点右侧按钮即可按住处片区重排每天顺序并换上附近真实餐厅。`
+                        ? `酒店已更新为「${anchor.shortLabel}」，点右侧按钮即可按住处片区重排每天顺序并换上附近餐厅。`
                         : `想让行程顺序与午餐贴着「${anchor.shortLabel}」排？可一键按酒店片区刷新方案。`}
                     </span>
                     <button
@@ -952,28 +1005,28 @@ export function TripHotelPanel({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F7F1E5] px-3.5 py-2.5 text-xs text-[#544A3A]">
-                  <div>
-                    <p className="flex items-center gap-1.5 font-medium text-[#3B3021]">
-                      <MapPin size={13} className="text-[#8F5D19]" />
-                      {anchor.address}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#6F6350]">
-                      {anchor.metroHint}
-                    </p>
-                  </div>
-                  {anchor.hotel && (
+                {anchor && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F7F1E5] px-3.5 py-2.5 text-xs text-[#544A3A]">
+                    <div>
+                      <p className="flex items-center gap-1.5 font-medium text-[#3B3021]">
+                        <MapPin size={13} className="text-[#8F5D19]" />
+                        {anchor.address}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#6F6350]">
+                        {anchor.metroHint}
+                      </p>
+                    </div>
                     <a
-                      href={buildCtripHotelUrl(trip.city, anchor.hotel.name)}
+                      href={buildAmapUrl(trip.city, anchor.label)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded-full border border-[#D8C6A6] bg-white px-2.5 py-1 text-[11px] font-medium text-[#7C5013] hover:bg-[#FDF8EE]"
                     >
-                      携程看门店
+                      高德看酒店位置
                       <ExternalLink size={11} />
                     </a>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               {transitRows.length > 0 && (
@@ -981,7 +1034,7 @@ export function TripHotelPanel({
                   {/* 一键切换 + 汇总 */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#242B28]">
-                      从酒店到本次行程各站的交通与费用
+                      从酒店到本次行程各站的交通与参考费用
                     </span>
                     <div className="flex flex-wrap items-center gap-1 text-[11px]">
                       <button
@@ -1047,26 +1100,130 @@ export function TripHotelPanel({
                 </>
               )}
 
+              {!anchor && (
+                <p className="rounded-xl bg-[#FAF8F4] px-3 py-2 text-[11px] text-[#6A756E]">
+                  在上方搜索并点选你订好的{trip.city}酒店（或在「还没订酒店」里直接选定一家飞猪酒店），就会自动按真实经纬度算出到本次每个景点的距离与通勤时间。
+                </p>
+              )}
+
               <p className="text-[11px] leading-relaxed text-[#717B74]">
-                估算口径：杭州地铁按里程分段计价（起步 ¥2 含 4km，4–12km 每 4km 加 ¥1）；杭州巡游出租车起步 ¥13（含 3km），3–10km 为 ¥2.5/km，超 10km 为 ¥3.75/km。西湖周末拥堵及网约车动态调价以实时平台为准。
+                估算口径：距离与时长按酒店及景点真实经纬度测算，地铁与打车车费为国内主要城市通用参考估算，高峰拥堵与动态调价以实时导航为准。
               </p>
             </div>
           )}
 
-          {/* ==================== 杭州 · 分支 B：还没订酒店（推荐 + 跳转预订） ==================== */}
-          {isHz && lodging.status === "unbooked" && (
+          {/* ==================== 全城市 · 分支 B：还没订酒店（飞猪 FlyAI 实时推荐 + 分房估算） ==================== */}
+          {lodging.status === "unbooked" && (
             <div className="space-y-3.5 border-t border-[#EFE9DC] pt-3.5">
+              {/* 1. 小队人数与分房/性别结构 */}
+              <div className="space-y-2 rounded-2xl border border-[#DFD8CA] bg-[#FAF7F0] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#242B28]">
+                    <Users size={13} className="text-[#2E7D6F]" />
+                    小队分房与床型需求（共 {trip.expectedCount} 人）
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: "same_gender_share", label: "同性拼双床" },
+                        { id: "mixed_split", label: "男女需分房" },
+                        { id: "single_rooms", label: "每人单独一间" },
+                      ] as Array<{ id: RoomSharingPreference; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          void onUpdateLodging({
+                            roomSharing: opt.id,
+                            ...(opt.id === "mixed_split"
+                              ? {
+                                  maleCount: safeMaleCount,
+                                  femaleCount: safeFemaleCount,
+                                }
+                              : {}),
+                          })
+                        }
+                        className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                          roomSharing === opt.id
+                            ? "bg-[#2E7D6F] text-white"
+                            : "bg-white text-[#536058] hover:bg-[#ECEAE0]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {roomSharing === "mixed_split" && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs text-[#3A4640]">
+                    <div className="flex items-center gap-2">
+                      <span>男生</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextMale = Math.max(0, safeMaleCount - 1);
+                          void onUpdateLodging({
+                            roomSharing: "mixed_split",
+                            maleCount: nextMale,
+                            femaleCount: trip.expectedCount - nextMale,
+                          });
+                        }}
+                        className="h-6 w-6 cursor-pointer rounded-md border border-[#D4CEC0] bg-[#FAF8F4] font-bold text-[#242B28]"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-4 text-center font-semibold">
+                        {safeMaleCount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextMale = Math.min(
+                            trip.expectedCount,
+                            safeMaleCount + 1
+                          );
+                          void onUpdateLodging({
+                            roomSharing: "mixed_split",
+                            maleCount: nextMale,
+                            femaleCount: trip.expectedCount - nextMale,
+                          });
+                        }}
+                        className="h-6 w-6 cursor-pointer rounded-md border border-[#D4CEC0] bg-[#FAF8F4] font-bold text-[#242B28]"
+                      >
+                        +
+                      </button>
+                      <span>人</span>
+                    </div>
+                    <span className="font-semibold text-[#2E7D6F]">
+                      女生 {safeFemaleCount} 人
+                    </span>
+                  </div>
+                )}
+
+                {flyaiData?.roomPlan && (
+                  <div className="rounded-xl bg-[#EEF7F4] px-3 py-2 text-[11px] text-[#1F5347]">
+                    <p className="font-semibold">{flyaiData.roomPlan.summary}</p>
+                    <p className="mt-0.5 text-[#43685E]">
+                      {flyaiData.roomPlan.rationale}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. 价位、排序与晚数 */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F5F2E9] px-3.5 py-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-medium text-[#5C6662]">
-                    价位：
+                    单间价位：
                   </span>
                   {(
                     [
-                      { id: "all", label: "全部" },
-                      { id: "economy", label: "经济 ¥290–550" },
-                      { id: "mid", label: "舒适 ¥380–900" },
-                      { id: "upscale", label: "高端 ¥1200+" },
+                      { id: "all", label: "按队内预算" },
+                      { id: "economy", label: "经济 ¥150–350" },
+                      { id: "mid", label: "舒适 ¥350–650" },
+                      { id: "upscale", label: "高端 ¥650+" },
                     ] as Array<{ id: HotelBudgetBand; label: string }>
                   ).map((b) => (
                     <button
@@ -1084,169 +1241,338 @@ export function TripHotelPanel({
                   ))}
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#5C6662]">
-                  住几晚
-                  <select
-                    aria-label="选择入住晚数"
-                    value={nights}
-                    onChange={(e) =>
-                      void onUpdateLodging({ nights: Number(e.target.value) })
-                    }
-                    className="rounded-lg border border-[#D6D0C2] bg-white px-2 py-1 text-xs font-semibold text-[#242B28]"
-                  >
-                    <option value={1}>1 晚</option>
-                    <option value={2}>2 晚</option>
-                    <option value={3}>3 晚</option>
-                    <option value={4}>4 晚</option>
-                  </select>
-                </label>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="text-xs font-semibold text-[#242B28]">
-                    按当前杭州行程推荐的顺路酒店（共 {recommendations.length} 家）
-                  </span>
-                  <span className="text-[11px] text-[#6D7770]">
-                    已综合路线距离排序
-                  </span>
-                </div>
-
-                {recommendations.map((rec, idx) => {
-                  const { hotel } = rec;
-                  const isTop = idx === 0;
-                  const isHi = highlightedHotelId === hotel.id;
-                  const totalMin = hotel.priceMin * nights;
-                  const totalMax = hotel.priceMax * nights;
-
-                  return (
-                    <article
-                      key={hotel.id}
-                      onMouseEnter={() => setHighlightedHotelId(hotel.id)}
-                      onMouseLeave={() => setHighlightedHotelId(null)}
-                      className={`rounded-2xl border p-4 transition ${
-                        isHi
-                          ? "border-[#8F5D19] bg-[#FDF8EF]"
-                          : isTop
-                            ? "border-[#B8D2C6] bg-[#F4FAF7]"
-                            : "border-[#E5DFD3] bg-white hover:border-[#C8C3B4]"
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-full bg-white p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setFlyaiSort("distance_asc")}
+                      className={`cursor-pointer rounded-full px-2.5 py-0.5 font-medium ${
+                        flyaiSort === "distance_asc"
+                          ? "bg-[#8F5D19] text-white"
+                          : "text-[#5C6662]"
                       }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            {idx < 3 && (
-                              <span className="rounded-full bg-[#8F5D19] px-2 py-0.5 font-bold text-white">
-                                H{idx + 1}
-                              </span>
-                            )}
-                            {isTop && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#2E7D6F] px-2 py-0.5 font-medium text-white">
-                                <Sparkles size={10} />
-                                综合推荐
-                              </span>
-                            )}
-                            <span className="rounded-full bg-[#EFEAE0] px-2 py-0.5 text-[#5B5344]">
-                              {hotel.zone}
-                            </span>
-                          </div>
-                          <h4 className="text-sm font-semibold text-[#242B28]">
-                            {hotel.name}
-                          </h4>
-                          <p className="text-xs text-[#546159]">
-                            {hotel.highlight}
-                          </p>
-                          <p className="text-[11px] text-[#6D7770]">
-                            {hotel.address} · {hotel.metroHint}
-                          </p>
-                        </div>
+                      离景点近
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFlyaiSort("price_asc")}
+                      className={`cursor-pointer rounded-full px-2.5 py-0.5 font-medium ${
+                        flyaiSort === "price_asc"
+                          ? "bg-[#8F5D19] text-white"
+                          : "text-[#5C6662]"
+                      }`}
+                    >
+                      价格优先
+                    </button>
+                  </div>
 
-                        <div className="shrink-0 rounded-xl border border-[#EADCC8] bg-[#FFFAF2] px-3 py-2 text-right">
-                          <p className="text-base font-bold text-[#B5472E]">
-                            ¥{hotel.priceMin}–¥{hotel.priceMax}
-                            <span className="ml-0.5 text-[11px] font-normal text-[#786A5A]">
-                              / 晚
-                            </span>
-                          </p>
-                          {nights > 1 && (
-                            <p className="mt-0.5 text-[11px] font-medium text-[#5C5042]">
-                              {nights} 晚参考 ¥{totalMin}–¥{totalMax}
-                            </p>
-                          )}
-                          <p className="text-[10px] text-[#877C6E]">
-                            平日参考价
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-white/85 px-3 py-2 text-[11px] text-[#4B5A52] ring-1 ring-[#E6E3D8]">
-                        <span>
-                          距行程均距约{" "}
-                          <strong className="text-[#242B28]">
-                            {rec.avgRoadKm} km
-                          </strong>
-                        </span>
-                        <span>
-                          地铁单程 {formatFare(rec.metroRange[0], rec.metroRange[1])}
-                        </span>
-                        <span>
-                          打车单程 {formatFare(rec.taxiRange[0], rec.taxiRange[1])}
-                        </span>
-                        {rec.nearbyStops.length > 0 ? (
-                          <span className="text-[#1F624D]">
-                            步行可达：
-                            {rec.nearbyStops
-                              .slice(0, 3)
-                              .map(
-                                (n) =>
-                                  `${n.stop.shortName}(约${n.walkMinutes}分)`
-                              )
-                              .join("、")}
-                          </span>
-                        ) : rec.nearestStop ? (
-                          <span>
-                            最近：{rec.nearestStop.stop.shortName}（约{" "}
-                            {rec.nearestStop.roadKm} km）
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <a
-                          href={buildCtripHotelUrl(trip.city, hotel.name)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#E07A5F] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#C96449]"
-                        >
-                          去携程预订
-                          <ExternalLink size={12} />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => selectRecommendedHotel(hotel)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#2E7D6F] bg-white px-3.5 py-2 text-xs font-semibold text-[#2E7D6F] transition hover:bg-[#EEF7F4]"
-                        >
-                          <Check size={13} />
-                          选定这家（看交通费）
-                        </button>
-                        <a
-                          href={buildAmapUrl(trip.city, hotel.name)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-[#57665E] hover:bg-[#F0EEE6]"
-                        >
-                          高德看位置
-                          <ExternalLink size={11} />
-                        </a>
-                      </div>
-                    </article>
-                  );
-                })}
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#5C6662]">
+                    住几晚
+                    <select
+                      aria-label="选择入住晚数"
+                      value={nights}
+                      onChange={(e) =>
+                        void onUpdateLodging({ nights: Number(e.target.value) })
+                      }
+                      className="rounded-lg border border-[#D6D0C2] bg-white px-2 py-1 text-xs font-semibold text-[#242B28]"
+                    >
+                      <option value={1}>1 晚</option>
+                      <option value={2}>2 晚</option>
+                      <option value={3}>3 晚</option>
+                      <option value={4}>4 晚</option>
+                    </select>
+                  </label>
+                </div>
               </div>
 
-              <p className="text-[11px] leading-relaxed text-[#717B74]">
-                说明：以上酒店名称与地址均已核验；房价为平日/周末常见参考区间，实时房价与空房请以携程预订页为准。
-              </p>
+              {/* 3. 飞猪实时酒店推荐列表 */}
+              {flyaiLoading ? (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#E5DFD3] bg-white py-8 text-xs text-[#5C6662]">
+                  <Loader2 size={15} className="animate-spin text-[#2E7D6F]" />
+                  正在通过飞猪实时检索顺路酒店、房价与房型匹配…
+                </div>
+              ) : flyaiData?.source === "fliggy_live" &&
+                flyaiData.hotels.length > 0 ? (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="text-xs font-semibold text-[#242B28]">
+                      飞猪实时推荐 · 围绕「
+                      {flyaiData.poiName || trip.city}」顺路酒店（共{" "}
+                      {flyaiData.hotels.length} 家）
+                    </span>
+                    <span className="text-[11px] text-[#6D7770]">
+                      入住 {flyaiData.checkInDate} → {flyaiData.checkOutDate}
+                    </span>
+                  </div>
+
+                  {flyaiData.dateAdjustedNote && (
+                    <p className="rounded-xl bg-[#FFF7EA] px-3 py-1.5 text-[11px] text-[#8B5A18]">
+                      {flyaiData.dateAdjustedNote}
+                    </p>
+                  )}
+
+                  {flyaiData.hotels.map((hotel, idx) => {
+                    const isTop = idx === 0;
+                    const cardId = `fliggy-${hotel.shId}`;
+                    const isHi = highlightedHotelId === cardId;
+                    return (
+                      <article
+                        key={cardId}
+                        onMouseEnter={() => setHighlightedHotelId(cardId)}
+                        onMouseLeave={() => setHighlightedHotelId(null)}
+                        className={`rounded-2xl border p-3.5 transition sm:p-4 ${
+                          isHi
+                            ? "border-[#8F5D19] bg-[#FDF8EF]"
+                            : isTop
+                              ? "border-[#B8D2C6] bg-[#F4FAF7]"
+                              : "border-[#E5DFD3] bg-white hover:border-[#C8C3B4]"
+                        }`}
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                          {hotel.mainPic && (
+                            <img
+                              src={hotel.mainPic}
+                              alt={hotel.name}
+                              loading="lazy"
+                              className="h-28 w-full shrink-0 rounded-xl object-cover sm:h-24 sm:w-32"
+                            />
+                          )}
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              {idx < 3 && (
+                                <span className="rounded-full bg-[#8F5D19] px-2 py-0.5 font-bold text-white">
+                                  H{idx + 1}
+                                </span>
+                              )}
+                              {isTop && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#2E7D6F] px-2 py-0.5 font-medium text-white">
+                                  <Sparkles size={10} />
+                                  顺路首选
+                                </span>
+                              )}
+                              <span className="rounded-full bg-[#EFEAE0] px-2 py-0.5 text-[#5B5344]">
+                                {hotel.star}
+                              </span>
+                              {hotel.decorationTime && (
+                                <span className="rounded-full bg-[#F2F6F4] px-2 py-0.5 text-[#49655B]">
+                                  {hotel.decorationTime.slice(0, 4)} 年装修
+                                </span>
+                              )}
+                              {hotel.matchesTeamBudget && (
+                                <span className="rounded-full bg-[#E6F4EC] px-2 py-0.5 text-[#1F624D]">
+                                  符合队内预算
+                                </span>
+                              )}
+                            </div>
+
+                            <h4 className="text-sm font-semibold text-[#242B28]">
+                              {hotel.name}
+                            </h4>
+                            <p className="text-xs text-[#3D5148]">
+                              {hotel.recommendReason}
+                            </p>
+                            <p className="text-[11px] text-[#6D7770]">
+                              {hotel.address}
+                              {hotel.interestsPoi ? ` · ${hotel.interestsPoi}` : ""}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0 rounded-xl border border-[#EADCC8] bg-[#FFFAF2] px-3 py-2 text-right">
+                            <p className="text-base font-bold text-[#B5472E]">
+                              {hotel.priceText}
+                              <span className="ml-0.5 text-[11px] font-normal text-[#786A5A]">
+                                /间起
+                              </span>
+                            </p>
+                            {hotel.estimatedPerPersonPerNight !== null && (
+                              <p className="mt-0.5 text-[11px] font-semibold text-[#1F5C4D]">
+                                约 ¥{hotel.estimatedPerPersonPerNight}/人·晚
+                              </p>
+                            )}
+                            {hotel.estimatedTeamTotal !== null && (
+                              <p className="text-[10px] text-[#6F6353]">
+                                {flyaiData.roomPlan.roomCount} 间 × {nights} 晚约 ¥
+                                {hotel.estimatedTeamTotal}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <a
+                            href={hotel.detailUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#E07A5F] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#C96449]"
+                          >
+                            去飞猪看剩余房型与预订
+                            <ExternalLink size={12} />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => selectFlyaiHotel(hotel)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#2E7D6F] bg-white px-3.5 py-2 text-xs font-semibold text-[#2E7D6F] transition hover:bg-[#EEF7F4]"
+                          >
+                            <Check size={13} />
+                            选定这家（算往返交通）
+                          </button>
+                          <a
+                            href={buildAmapUrl(trip.city, hotel.name)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-[#57665E] hover:bg-[#F0EEE6]"
+                          >
+                            高德看位置
+                            <ExternalLink size={11} />
+                          </a>
+                        </div>
+                      </article>
+                    );
+                  })}
+
+                  <p className="text-[11px] leading-relaxed text-[#717B74]">
+                    说明：{flyaiData.liveInventoryNote}
+                  </p>
+                </div>
+              ) : isHz ? (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="text-xs font-semibold text-[#242B28]">
+                      按当前杭州行程推荐的顺路酒店（本地核验清单 · 共 {recommendations.length} 家）
+                    </span>
+                    <span className="text-[11px] text-[#6D7770]">
+                      已综合路线距离排序
+                    </span>
+                  </div>
+
+                  {recommendations.map((rec, idx) => {
+                    const { hotel } = rec;
+                    const isTop = idx === 0;
+                    const isHi = highlightedHotelId === hotel.id;
+                    const totalMin = hotel.priceMin * nights;
+                    const totalMax = hotel.priceMax * nights;
+
+                    return (
+                      <article
+                        key={hotel.id}
+                        onMouseEnter={() => setHighlightedHotelId(hotel.id)}
+                        onMouseLeave={() => setHighlightedHotelId(null)}
+                        className={`rounded-2xl border p-4 transition ${
+                          isHi
+                            ? "border-[#8F5D19] bg-[#FDF8EF]"
+                            : isTop
+                              ? "border-[#B8D2C6] bg-[#F4FAF7]"
+                              : "border-[#E5DFD3] bg-white hover:border-[#C8C3B4]"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              {idx < 3 && (
+                                <span className="rounded-full bg-[#8F5D19] px-2 py-0.5 font-bold text-white">
+                                  H{idx + 1}
+                                </span>
+                              )}
+                              {isTop && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#2E7D6F] px-2 py-0.5 font-medium text-white">
+                                  <Sparkles size={10} />
+                                  综合推荐
+                                </span>
+                              )}
+                              <span className="rounded-full bg-[#EFEAE0] px-2 py-0.5 text-[#5B5344]">
+                                {hotel.zone}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-semibold text-[#242B28]">
+                              {hotel.name}
+                            </h4>
+                            <p className="text-xs text-[#546159]">
+                              {hotel.highlight}
+                            </p>
+                            <p className="text-[11px] text-[#6D7770]">
+                              {hotel.address} · {hotel.metroHint}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0 rounded-xl border border-[#EADCC8] bg-[#FFFAF2] px-3 py-2 text-right">
+                            <p className="text-base font-bold text-[#B5472E]">
+                              ¥{hotel.priceMin}–¥{hotel.priceMax}
+                              <span className="ml-0.5 text-[11px] font-normal text-[#786A5A]">
+                                / 晚
+                              </span>
+                            </p>
+                            {nights > 1 && (
+                              <p className="mt-0.5 text-[11px] font-medium text-[#5C5042]">
+                                {nights} 晚参考 ¥{totalMin}–¥{totalMax}
+                              </p>
+                            )}
+                            <p className="text-[10px] text-[#877C6E]">
+                              平日参考价
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <a
+                            href={buildCtripHotelUrl(trip.city, hotel.name)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#E07A5F] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#C96449]"
+                          >
+                            去携程预订
+                            <ExternalLink size={12} />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => selectRecommendedHotel(hotel)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#2E7D6F] bg-white px-3.5 py-2 text-xs font-semibold text-[#2E7D6F] transition hover:bg-[#EEF7F4]"
+                          >
+                            <Check size={13} />
+                            选定这家（看交通费）
+                          </button>
+                          <a
+                            href={buildAmapUrl(trip.city, hotel.name)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-[#57665E] hover:bg-[#F0EEE6]"
+                          >
+                            高德看位置
+                            <ExternalLink size={11} />
+                          </a>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-2.5 rounded-2xl border border-[#E5DFD3] bg-[#FAF8F4] p-4 text-xs text-[#4C5952]">
+                  <p className="leading-relaxed">
+                    {flyaiData?.error || `暂未拉取到${trip.city}实时酒店列表，你可以直接前往平台按行程片区查看实时房源：`}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={buildCtripHotelUrl(trip.city, `${trip.city} 酒店`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#E07A5F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#C96449]"
+                    >
+                      去携程查{trip.city}酒店
+                      <ExternalLink size={12} />
+                    </a>
+                    <a
+                      href={buildAmapUrl(trip.city, "市中心 酒店")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4CFC2] bg-white px-3.5 py-2 text-xs font-medium text-[#242B28]"
+                    >
+                      高德看附近位置
+                      <ExternalLink size={12} />
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

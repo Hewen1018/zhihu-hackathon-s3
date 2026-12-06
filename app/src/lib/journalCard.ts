@@ -186,12 +186,29 @@ export function getDefaultSpotPhoto(
   if (/水上巴士|拱宸桥|运河|船/.test(hay)) {
     return "/demo-photos/hz-canal.webp";
   }
-  if (category === "meal" || /面|餐厅|知味观|奎元馆|新白鹿|外婆家|院子|午饭|晚饭|大牌档|锅贴|汤包/.test(hay)) {
-    return city.includes("广州")
-      ? "/demo-photos/gz-dimsum.webp"
-      : "/demo-photos/hz-meal.webp";
+  if (category === "meal" || /面|餐厅|美食圈|商圈餐饮|知味观|奎元馆|新白鹿|外婆家|院子|午饭|晚饭|大牌档|锅贴|汤包|肉夹馍|凉皮/.test(hay)) {
+    if (city.includes("广州") || city.includes("深圳")) {
+      return "/demo-photos/gz-dimsum.webp";
+    }
+    if (city.includes("南京") || city.includes("西安") || city.includes("北京")) {
+      return "/demo-photos/nj-food.webp";
+    }
+    return "/demo-photos/hz-meal.webp";
   }
-  if (city.includes("南京")) return "/demo-photos/nj-laomendong.webp";
-  if (city.includes("广州")) return "/demo-photos/gz-canton.webp";
-  return "/demo-photos/hz-baidi.webp";
+  if (/西安|北京|洛阳|开封|太原|平遥|城墙|大雁塔|钟鼓楼|兵马俑|故宫|胡同|前门/.test(hay)) {
+    return "/demo-photos/nj-laomendong.webp";
+  }
+  if (/上海|重庆|长沙|武汉|深圳|外滩|解放碑|五一广场|江畔|滨江/.test(hay)) {
+    return "/demo-photos/gz-canton.webp";
+  }
+  if (/苏州|扬州|无锡|平江路|园林|博物院|博物馆|美术馆|展馆/.test(hay)) {
+    return "/demo-photos/nj-xuanwu.webp";
+  }
+  if (/青岛|三亚|海口|大连|珠海|海滩|看海|海岛/.test(hay)) {
+    return "/demo-photos/xm-xiamen.webp";
+  }
+  if (/南京/.test(city)) return "/demo-photos/nj-laomendong.webp";
+  if (/广州/.test(city)) return "/demo-photos/gz-canton.webp";
+  if (/杭州/.test(city)) return "/demo-photos/hz-baidi.webp";
+  return "/demo-photos/sc-chengdu.webp";
 }

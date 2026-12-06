@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { computeRoomPlan } from "../src/lib/flyaiHotels";
+import {
+  estimateHangzhouTransit,
+  extractHangzhouMappedStops,
+  HANGZHOU_HOTELS,
+} from "../src/lib/hangzhouLodging";
+import { resolveStopPoi, shouldExcludeRestaurantByDietary } from "../src/lib/travelLookup";
 import {
   applyOrDismissChangeProposal,
   createChangeProposal,
@@ -468,5 +475,251 @@ test("私密回执严格本人可见 + 40 分钟绕路取舍改变午餐 + 旅�
   assert.notEqual(
     JSON.stringify(applied.trip.plans[0].days[1].stops),
     originalDay2Stops
+  );
+});
+
+test("回归验收：灵隐寺不误判为餐厅、真实坐标算距大于5km、断桥不漏查、一键换店清空全部过敏阻断、第2天运河重排不撞湖畔文案", async () => {
+  const { trip } = createCustomTrip({
+    city: "杭州",
+    days: 2,
+    expectedCount: 2,
+    startDate: "2026-12-08",
+    organizerName: "小A",
+    passcode: "fix1",
+  });
+  const jB = joinTripMember({
+    tripId: trip.id,
+    inviteToken: trip.inviteToken,
+    displayName: "小B",
+    passcode: "fix1",
+  });
+  assert.ok(jB.ok);
+
+  const live = getTripById(trip.id)!;
+  live.members[0].privateInput = {
+    budgetMax: 1000,
+    budgetIncludesLodging: false,
+    budgetIncludesTransport: false,
+    maxContinuousWalkMinutes: null,
+    avoidTags: [],
+    hardDietaryLimits: [],
+    softDietaryAvoids: [],
+    morning: "early",
+    meetup: "regroup",
+    detour: "skipped",
+    sights: ["灵隐寺", "断桥"],
+    foods: [],
+    wish: "",
+  };
+  live.members[0].submitted = true;
+  live.members[1].privateInput = {
+    budgetMax: null,
+    budgetIncludesLodging: null,
+    budgetIncludesTransport: null,
+    maxContinuousWalkMinutes: 20,
+    avoidTags: [],
+    hardDietaryLimits: ["海鲜过敏"],
+    softDietaryAvoids: [],
+    morning: "late",
+    meetup: "skipped",
+    detour: "on_the_way",
+    sights: [],
+    foods: [],
+    wish: "",
+  };
+  live.members[1].submitted = true;
+  saveTrip(live);
+
+  const planned = await generatePlansForTrip(live);
+  const plan0 = planned.plans[0];
+  const allStops = plan0.days.flatMap((d) => d.stops);
+
+  // 1) 灵隐寺必须成功排入，且严格不是餐厅、dietarySuitability 为 ok
+  const lingyin = allStops.find((s) => s.name.includes("灵隐寺"));
+  assert.ok(lingyin, "expected 灵隐寺 to be placed");
+  assert.notEqual(lingyin!.category, "meal");
+  assert.equal(lingyin!.dietarySuitability, "ok");
+
+  // 2) 灵隐寺距湖滨银泰酒店的真实估算距离必须 > 5km（绝不能再假算成步行 12 分钟！）
+  const mapped = extractHangzhouMappedStops(plan0.days);
+  const mappedLingyin = mapped.find((m) => m.name.includes("灵隐寺"));
+  assert.ok(mappedLingyin, "expected mapped 灵隐寺 coordinate");
+  const hubinHotel = HANGZHOU_HOTELS[0];
+  const transit = estimateHangzhouTransit(
+    hubinHotel.lon,
+    hubinHotel.lat,
+    mappedLingyin!.lon,
+    mappedLingyin!.lat
+  );
+  assert.ok(transit.roadKm > 5, `expected Lingyin roadKm > 5, got ${transit.roadKm}`);
+  assert.equal(transit.isNearby, false);
+
+  // 3) 断桥必须被正确识别，不再出现在未找到心愿里
+  assert.equal(
+    plan0.practicalSummary?.pendingWishes?.includes("断桥") ?? false,
+    false
+  );
+
+  // 4) 一键替换稳妥餐厅（不传 stopId）必须一次性清掉整套方案里第 1、2 天全部未核实餐厅阻断
+  assert.ok(plan0.blockingChecks.length >= 2);
+  const swapped = swapMealStopInTrip(planned, plan0.id);
+  assert.equal(swapped.ok, true);
+  assert.equal(swapped.trip.plans[0].blockingChecks.length, 0);
+
+  // 5) 第 2 天（运河）发起全队调整商量，选项 1 不再套用第 1 天“湖畔/湖岸”文案
+  swapped.trip.activePlanId = plan0.id;
+  swapped.trip.currentTripDay = 2;
+  const prop = createChangeProposal(swapped.trip, {
+    proposerId: live.members[1].id,
+    proposerName: "小B",
+    isGentleRelay: false,
+    scenario: "下午想少走一点",
+    note: "",
+    targetDays: [2],
+    baseRevision: swapped.trip.revision,
+  });
+  assert.equal(prop.ok, true);
+  if (!prop.ok) throw new Error(prop.error);
+  const d2Added = prop.proposal!.choices[0].addedStops.map((s) => s.name).join(" ");
+  assert.ok(
+    d2Added.includes("运河") || d2Added.includes("小河直街"),
+    `expected canal-aware Day 2 relaxed stops, got: ${d2Added}`
+  );
+});
+
+test("飞猪分房计算与地图站点锚点解析：男女分房、同性拼房、每人一间与杭州湖滨锚点", async () => {
+  // 3 人（1 男 2 女）男女分房 -> 1 间双床 + 1 间大床/单人 = 2 间
+  const mixed3 = computeRoomPlan(3, {
+    roomSharing: "mixed_split",
+    maleCount: 1,
+    femaleCount: 2,
+  });
+  assert.equal(mixed3.roomCount, 2);
+  assert.equal(mixed3.twinRooms, 1);
+  assert.equal(mixed3.kingRooms, 1);
+  assert.equal(mixed3.bedTypeFilter, "twin,king");
+
+  // 4 人（2 男 2 女）男女分房 -> 2 间双床 = 2 间
+  const mixed4 = computeRoomPlan(4, {
+    roomSharing: "mixed_split",
+    maleCount: 2,
+    femaleCount: 2,
+  });
+  assert.equal(mixed4.roomCount, 2);
+  assert.equal(mixed4.twinRooms, 2);
+  assert.equal(mixed4.kingRooms, 0);
+  assert.equal(mixed4.bedTypeFilter, "twin");
+
+  // 3 人每人单独一间 -> 3 间大床
+  const solo3 = computeRoomPlan(3, { roomSharing: "single_rooms" });
+  assert.equal(solo3.roomCount, 3);
+  assert.equal(solo3.kingRooms, 3);
+  assert.equal(solo3.bedTypeFilter, "king");
+
+  // 杭州默认长句站点名能直接解析真实坐标，不再返回 null 导致地图退回“现场导航为准”
+  const p1 = await resolveStopPoi("杭州", {
+    name: "全员在湖滨一公园汇合后沿湖平路慢逛",
+    category: "sight",
+  });
+  assert.ok(p1?.location, "expected 湖滨一公园 real coordinates");
+  const p2 = await resolveStopPoi("杭州", {
+    name: "运河水上巴士北上至拱宸桥",
+    category: "sight",
+  });
+  assert.ok(p2?.location, "expected 运河/拱宸桥 real coordinates");
+});
+
+test("西安与全国通用回归：分级忌口过滤、无指定餐食推顺路美食圈、二次调整绝不左右雷同", async () => {
+  // 1) 主题冲突忌口过滤：不吃猪肉/肉类拦截烤肉涮烤，香菜等小料不误拦正常综合菜馆
+  const meatAvoidInput = [
+    {
+      budgetMax: 1500,
+      budgetIncludesLodging: true,
+      maxContinuousWalkMinutes: 25,
+      avoidTags: [],
+      hardDietaryLimits: ["不吃猪肉"],
+      softDietaryAvoids: ["不吃香菜"],
+      morning: "flexible" as const,
+      meetup: "together" as const,
+      wish: "",
+    },
+  ];
+  assert.equal(shouldExcludeRestaurantByDietary("盛运自助涮烤", meatAvoidInput), true);
+  assert.equal(shouldExcludeRestaurantByDietary("长安大牌档（综合陕菜）", meatAvoidInput), false);
+
+  const cilantroOnlyInput = [
+    {
+      budgetMax: 1500,
+      budgetIncludesLodging: true,
+      maxContinuousWalkMinutes: 25,
+      avoidTags: [],
+      hardDietaryLimits: [],
+      softDietaryAvoids: ["不吃香菜"],
+      morning: "flexible" as const,
+      meetup: "together" as const,
+      wish: "",
+    },
+  ];
+  assert.equal(shouldExcludeRestaurantByDietary("长安大牌档（钟楼店）", cilantroOnlyInput), false);
+
+  // 2) 西安未指定具体餐馆时：主城核心景点（如城墙/大雁塔/钟鼓楼），餐次推顺路美食圈且绝不塞瑞幸咖啡/烤肉
+  const { trip, organizer } = createCustomTrip({
+    city: "西安",
+    days: 2,
+    expectedCount: 2,
+    startDate: "2026-12-09",
+    organizerName: "小A",
+  });
+  const live = getTripById(trip.id)!;
+  live.members[0].privateInput = meatAvoidInput[0];
+  live.members[0].submitted = true;
+  saveTrip(live);
+
+  const planned = await generatePlansForTrip(live);
+  const plan0 = planned.plans[0];
+  const allStopNames = plan0.days.flatMap((d) => d.stops.map((s) => s.name)).join(" ");
+  assert.equal(allStopNames.includes("瑞幸"), false, `should not include Luckin Coffee: ${allStopNames}`);
+  assert.equal(allStopNames.includes("涮烤"), false, `should not include BBQ/meat buffet: ${allStopNames}`);
+  assert.equal(allStopNames.includes("东安禅寺"), false, `should not fall back to suburban temple: ${allStopNames}`);
+  assert.ok(
+    /美食圈|商圈/.test(allStopNames),
+    `expected dining district suggestion when no specific food wish given, got: ${allStopNames}`
+  );
+
+  // 3) 连续两次发起“下午想少走一点”调整：第 2 次绝不出现左右两栏一模一样！
+  planned.activePlanId = plan0.id;
+  planned.status = "in_trip";
+  planned.currentTripDay = 1;
+  const p1 = createChangeProposal(planned, {
+    proposerId: organizer.id,
+    proposerName: "小A",
+    isGentleRelay: true,
+    scenario: "下午想少走一点",
+    note: "",
+    targetDays: [1, 2],
+    baseRevision: planned.revision,
+  });
+  assert.equal(p1.ok, true);
+  if (!p1.ok) throw new Error(p1.error);
+  const applied = applyOrDismissChangeProposal(p1.trip, "apply", "all_relaxed");
+  assert.equal(applied.ok, true);
+
+  const p2 = createChangeProposal(applied.trip, {
+    proposerId: organizer.id,
+    proposerName: "小A",
+    isGentleRelay: true,
+    scenario: "下午想少走一点",
+    note: "",
+    targetDays: [1, 2],
+    baseRevision: applied.trip.revision,
+  });
+  assert.equal(p2.ok, true);
+  if (!p2.ok) throw new Error(p2.error);
+  const removedSig = p2.proposal!.choices[0].removedStops.map((s) => s.name).join("|");
+  const addedSig = p2.proposal!.choices[0].addedStops.map((s) => s.name).join("|");
+  assert.notEqual(
+    removedSig,
+    addedSig,
+    `proposal left and right must NEVER be identical: ${removedSig}`
   );
 });

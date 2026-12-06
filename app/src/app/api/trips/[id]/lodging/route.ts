@@ -9,11 +9,19 @@ const LodgingPatchSchema = z.object({
   status: z.enum(["unset", "booked", "unbooked"]).optional(),
   hotelId: z.string().nullable().optional(),
   hotelName: z.string().max(48).optional(),
+  hotelLon: z.number().nullable().optional(),
+  hotelLat: z.number().nullable().optional(),
+  hotelAddress: z.string().max(120).optional(),
   zoneId: z.string().nullable().optional(),
   nights: z.number().int().min(1).max(7).optional(),
   preferredTransitBySpot: z
     .record(z.string(), z.enum(["walk", "metro", "taxi"]))
     .optional(),
+  roomSharing: z
+    .enum(["same_gender_share", "mixed_split", "single_rooms"])
+    .optional(),
+  maleCount: z.number().int().min(0).max(5).optional(),
+  femaleCount: z.number().int().min(0).max(5).optional(),
 });
 
 export async function POST(
