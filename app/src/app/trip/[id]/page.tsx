@@ -146,9 +146,10 @@ export default function TripWorkspacePage() {
     message: string;
   } | null>(null);
 
-  // 共同方案交互状态（默认露出前 3 条知乎/客观依据，不把知乎生态能力埋在折叠里）
-  const [showEvidence, setShowEvidence] = useState<boolean>(true);
+  // 共同方案交互状态（优先呈现两套走法；知乎与客观依据收纳至方案「为什么这样排」及下方可展开条）
+  const [showEvidence, setShowEvidence] = useState<boolean>(false);
   const [showAllEvidence, setShowAllEvidence] = useState<boolean>(false);
+  const [showPrivateReceipts, setShowPrivateReceipts] = useState<boolean>(false);
   const [dismissedDemoGuide, setDismissedDemoGuide] = useState<boolean>(false);
   const [refereeQuery, setRefereeQuery] = useState<string>("");
   const [refereeLoading, setRefereeLoading] = useState<boolean>(false);
@@ -1244,10 +1245,17 @@ export default function TripWorkspacePage() {
     );
   }
   const me = trip?.members.find((m) => m.id === trip.actorMemberId) ?? null;
+  const isWidePlansView = Boolean(
+    trip && !forbiddenMsg && activeTab === "plans" && trip.plans.length >= 2
+  );
 
   return (
     <main className="bg-watercolor-paper min-h-screen px-4 pt-20 pb-32 sm:pt-24">
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div
+        className={`mx-auto space-y-4 transition-[max-width] duration-200 ${
+          isWidePlansView ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl"
+        }`}
+      >
         {/* === 场景 A：朋友打开真实多人小队邀请链接时的「预览 -> 填称呼口令加入 / 满员拦截」门户 === */}
         {invitePreview && !trip && (
           <section
@@ -1650,65 +1658,33 @@ export default function TripWorkspacePage() {
               </div>
             )}
 
-            {/* 试玩房 3 步亮点指路条（防止直达方案页时评委错过“捂眼保密”与“陌生人隔离”） */}
+            {/* 试玩房精简单句任务条（收敛上半屏高度，一键体验隐私视角隔离与越权拦截） */}
             {trip.mode === "demo" && !dismissedDemoGuide && !trip.finishedAt && (
-              <div className="relative rounded-2xl border border-[#D4E3DB] bg-gradient-to-r from-[#EEF7F2] via-[#FAF8F2] to-[#FDF2EA] px-3.5 py-2 pr-9 text-[11px] text-[#284239]">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-[#1D4E41]">
-                    30 秒试玩推荐看：
+              <div className="relative flex items-center justify-between gap-2 rounded-2xl border border-[#D4E3DB] bg-gradient-to-r from-[#EEF7F2] via-[#FAF8F2] to-[#FDF2EA] px-3.5 py-2 pr-9 text-xs text-[#284239]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (trip.actorMemberId === "A") {
+                      handleSwitchDemoActor("B");
+                      setShowPrivateReceipts(true);
+                    } else {
+                      handleSwitchDemoActor("OUTSIDER");
+                    }
+                  }}
+                  className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-medium text-[#1D4E41] transition hover:text-[#12352B]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#2E7D6F]" />
+                  <span className="truncate">
+                    {trip.actorMemberId === "A"
+                      ? "点此切到「小B」，看仅自己可见的私密回执 →"
+                      : "再切到「陌生人」，验证越权拦截（403）→"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSwitchTab("private");
-                      window.setTimeout(() => {
-                        privateBoxRef.current?.scrollIntoView({
-                          behavior: "smooth",
-                          block: "center",
-                        });
-                        const firstInput =
-                          privateBoxRef.current?.querySelector<HTMLInputElement>(
-                            "input[type='number'], input"
-                          );
-                        firstInput?.focus({ preventScroll: true });
-                      }, 140);
-                    }}
-                    className="cursor-pointer rounded-full border border-[#C6DDD1] bg-white/90 px-2.5 py-0.5 font-medium text-[#1E5446] transition hover:bg-[#E4F2EB]"
-                  >
-                    ① 点预算框看知伴捂眼
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchDemoActor("OUTSIDER")}
-                    className="cursor-pointer rounded-full border border-[#EBC6B8] bg-white/90 px-2.5 py-0.5 font-medium text-[#A8482B] transition hover:bg-[#FCECE5]"
-                  >
-                    ② 测陌生人隔离拦截
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!trip.activePlanId) {
-                        handleSwitchTab("plans");
-                        showNotice("先在下方拍板任一方案，即可体验旅途中温和商量。");
-                        return;
-                      }
-                      handleSwitchTab("intrip");
-                      window.setTimeout(() => {
-                        document
-                          .getElementById("replan-panel")
-                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      }, 120);
-                    }}
-                    className="cursor-pointer rounded-full border border-[#DFD5C2] bg-white/90 px-2.5 py-0.5 font-medium text-[#5A482B] transition hover:bg-[#F5EFE3]"
-                  >
-                    ③ 试途中温和商量
-                  </button>
-                </div>
+                </button>
                 <button
                   type="button"
                   aria-label="关闭试玩提示"
                   onClick={() => setDismissedDemoGuide(true)}
-                  className="absolute top-2 right-2 cursor-pointer rounded-full p-1 text-[#7A8680] hover:bg-white/80 hover:text-[#284239]"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-[#7A8680] hover:bg-white/80 hover:text-[#284239]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -2276,179 +2252,48 @@ export default function TripWorkspacePage() {
                   </div>
                 )}
 
-                {/* 天气与知乎社区真实讨论依据（默认精简露出首条高赞知乎依据，避免挤掉手机首屏方案卡） */}
-                {(() => {
-                  const zhihuEvCount = trip.evidence.filter(
-                    (e) => e.sourceType === "zhihu"
-                  ).length;
-                  const visibleEv = showAllEvidence
-                    ? trip.evidence
-                    : trip.evidence.slice(0, 1);
-                  return (
-                    <section className="rounded-2xl border border-[#D8E2EC] bg-gradient-to-br from-[#F4F8FC] via-[#FFFDF9] to-[#F3F8F5] px-3.5 py-3 shadow-[0_3px_14px_rgba(5,109,232,0.04)] space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#056DE8] text-[10.5px] font-bold text-white">
-                            知
-                          </span>
-                          <span className="font-bold text-[#1E312B]">
-                            知乎讨论与客观依据
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE4DE] bg-white/90 px-2 py-0.5 text-[10px] text-[#45564F]">
-                            <CloudSun className="h-3 w-3 shrink-0 text-[#2E7D6F]" />
-                            {trip.weatherSummary || "出发日天气暂待核实"}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowEvidence(!showEvidence)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D4DFEA] bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-[#056DE8] hover:bg-[#EEF5FD] cursor-pointer"
-                        >
-                          {zhihuEvCount > 0
-                            ? `${zhihuEvCount} 条知乎 · 共 ${trip.evidence.length} 条`
-                            : `参考依据 (${trip.evidence.length})`}
-                          {showEvidence ? (
-                            <ChevronUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </div>
-                      {showEvidence && trip.evidence.length > 0 && (
-                        <div className="space-y-1.5 border-t border-dashed border-[#DFE5EB] pt-2 text-xs">
-                          {visibleEv.map((ev, idx) => {
-                            const isZhihu = ev.sourceType === "zhihu";
-                            return (
-                              <div
-                                key={`${ev.title}-${idx}`}
-                                className="rounded-xl border border-[#EAE5DA] bg-white/90 px-2.5 py-2"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex min-w-0 items-center gap-1.5">
-                                    <span
-                                      className={`shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
-                                        isZhihu
-                                          ? "bg-[#E8F1FD] text-[#056DE8]"
-                                          : "bg-[#EBF4F0] text-[#226050]"
-                                      }`}
-                                    >
-                                      {isZhihu ? "知乎讨论" : "客观核验"}
-                                    </span>
-                                    <span className="truncate font-semibold text-[#242B28]">
-                                      {ev.title}
-                                    </span>
-                                  </div>
-                                  {ev.url && (
-                                    <a
-                                      href={ev.url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#056DE8] underline"
-                                    >
-                                      原文
-                                      <ExternalLink className="h-3 w-3" />
-                                    </a>
-                                  )}
-                                </div>
-                                <p className="mt-1 line-clamp-1 text-[11px] text-[#5C6662]">
-                                  {ev.snippet}
-                                </p>
-                              </div>
-                            );
-                          })}
-                          {trip.evidence.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => setShowAllEvidence((v) => !v)}
-                              className="cursor-pointer text-[11px] font-medium text-[#2E7D6F] hover:underline"
-                            >
-                              {showAllEvidence
-                                ? "收起，只看首条"
-                                : `展开其余 ${trip.evidence.length - 1} 条知乎与天气依据`}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </section>
-                  );
-                })()}
-
-                {/* 仅当前本人可见的私密生效回执（其他成员接口和页面均不包含此内容） */}
-                {/* 全队公开「相处互补提示卡」（仅基于已公开的温和人格卡，绝不碰任何私密数字） */}
-                {(() => {
-                  const withPersona = trip.members.filter((m) => m.personaCard);
-                  if (withPersona.length < 2) return null;
-                  const uniqueTitles = Array.from(
-                    new Set(withPersona.map((m) => m.personaCard!.title))
-                  );
-                  const summaryText =
-                    uniqueTitles.length === 1
-                      ? `大家目前的公开节奏挺同频（都是「${uniqueTitles[0]}」），一起按松弛步调走就行，中途想加歇脚随时商量。`
-                      : `你们小队刚好有 ${uniqueTitles.length} 种互补节奏：${uniqueTitles.join(" + ")}。知伴把松紧与顺路餐点拆进了下面几版方案里，也可以分段各逛一会儿再准点汇合。`;
-                  return (
-                    <section className="rounded-[24px] border border-[#E5DDD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#EFF6F2] p-4 shadow-[0_4px_16px_rgba(36,77,67,0.04)]">
-                      <div className="flex items-start gap-3">
-                        <img
-                          src="/mascot/v7-poses/04_happy.png"
-                          alt="知伴"
-                          className="h-10 w-10 shrink-0 rounded-full border border-[#DFD5C2] bg-white object-cover object-top"
-                        />
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="font-editorial text-sm font-bold text-[#1B332B]">
-                              小队相处互补提示
-                            </span>
-                            <span className="rounded-full border border-[#D8E1DB] bg-white/90 px-2 py-0.5 text-[10px] font-medium text-[#3A685B]">
-                              仅基于公开偏好 · 不含私密底线
-                            </span>
-                          </div>
-                          <p className="text-xs leading-relaxed text-[#46544E]">
-                            {summaryText}
-                          </p>
-                          <div className="flex flex-wrap gap-1.5 pt-0.5">
-                            {withPersona.map((m) => (
-                              <span
-                                key={`persona-${m.id}`}
-                                title={m.personaCard!.tagline}
-                                className="inline-flex items-center gap-1 rounded-full border border-[#E2DACB] bg-white px-2.5 py-1 text-[11px] text-[#283B34]"
-                              >
-                                <span className="font-semibold">{m.name}</span>
-                                <span className="text-[#8B958F]">·</span>
-                                <span className="text-[#2E6B5C]">
-                                  {m.personaCard!.title}
-                                </span>
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                  );
-                })()}
-
+                {/* 仅当前本人可见的私密生效回执（精简单行折叠条，切视角可一眼对比只有自己能见的内容，同时不挤占手机首屏方案） */}
                 {trip.plans.length > 0 &&
                   trip.myPrivateReceipts &&
                   trip.myPrivateReceipts.length > 0 && (
-                    <section className="rounded-2xl border border-[#2E7D6F]/35 bg-[#F4FAF8] p-4 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1F6458]">
-                          <Lock className="h-3.5 w-3.5 text-[#2E7D6F]" />
-                          仅你可见 · 你的私密条件已体现在下面方案中
+                    <section className="rounded-2xl border border-[#2E7D6F]/30 bg-[#F4FAF8] px-3.5 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowPrivateReceipts((v) => !v)}
+                        className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1F6458]">
+                            <Lock className="h-3.5 w-3.5 shrink-0 text-[#2E7D6F]" />
+                            仅{me?.name || "你"}可见
+                          </span>
+                          <span className="truncate text-[11px] text-[#3A5A52]">
+                            · 你的 {trip.myPrivateReceipts.length} 条私密底线已生效，其他队友不可见
+                          </span>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#2E7D6F]/25 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#2E7D6F]">
+                          {showPrivateReceipts ? "收起" : "查看明细"}
+                          {showPrivateReceipts ? (
+                            <ChevronUp className="h-3 w-3" />
+                          ) : (
+                            <ChevronDown className="h-3 w-3" />
+                          )}
                         </span>
-                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#2E7D6F] border border-[#2E7D6F]/25">
-                          其他队友不可见
-                        </span>
-                      </div>
-                      <ul className="space-y-1 text-xs text-[#24433C]">
-                        {trip.myPrivateReceipts.map((receipt, i) => (
-                          <li key={`rcpt-${i}`} className="leading-relaxed">
-                            • {receipt}
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="text-[11px] text-[#5C6662]">
-                        公共行程只展示实际地点、集合时间和可坐下歇脚的位置，不会公开你的具体数字或原因。
-                      </p>
+                      </button>
+                      {showPrivateReceipts && (
+                        <div className="mt-2 space-y-1.5 border-t border-dashed border-[#CBE3DC] pt-2">
+                          <ul className="space-y-1 text-xs text-[#24433C]">
+                            {trip.myPrivateReceipts.map((receipt, i) => (
+                              <li key={`rcpt-${i}`} className="leading-relaxed">
+                                • {receipt}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="text-[11px] text-[#5C6662]">
+                            公共行程只展示实际地点、集合时间和可坐下歇脚的位置，不会公开你的具体数字或原因。
+                          </p>
+                        </div>
+                      )}
                     </section>
                   )}
 
@@ -2472,7 +2317,8 @@ export default function TripWorkspacePage() {
                     </button>
                   </section>
                 ) : (
-                  trip.plans.map((plan, idx) => {
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+                    {trip.plans.map((plan, idx) => {
                     const voteCount = Object.values(trip.votes).filter(
                       (v) => v === plan.id
                     ).length;
@@ -2627,7 +2473,7 @@ export default function TripWorkspacePage() {
                           )}
                         </div>
 
-                        {/* 按需展开完整逐站路线、歇脚细节与知乎依据 */}
+                        {/* 按需展开「为什么这样排 · 逐站路线与知乎依据」 */}
                         <button
                           type="button"
                           onClick={() =>
@@ -2640,8 +2486,8 @@ export default function TripWorkspacePage() {
                         >
                           <span>
                             {isExpanded
-                              ? "收起逐站路线与知乎依据"
-                              : `展开完整逐站路线与知乎依据（共 ${totalStops} 站${plan.blockingChecks.length > 0 ? " · 含待核实餐厅可换店" : ""}）`}
+                              ? "收起为什么这样排与逐站路线"
+                              : `为什么这样排 · 逐站路线与知乎依据（共 ${totalStops} 站${plan.blockingChecks.length > 0 ? " · 含待核实餐厅可换店" : ""}）`}
                           </span>
                           {isExpanded ? (
                             <ChevronUp className="h-4 w-4 text-[#2E7D6F]" />
@@ -2771,6 +2617,65 @@ export default function TripWorkspacePage() {
                               ))}
                             </div>
                           ))}
+                          {/* 折叠在「为什么这样排」里的天气与知乎真实讨论参考 */}
+                          {trip.evidence.length > 0 && (
+                            <div className="rounded-2xl border border-[#D8E2EC] bg-[#F5F9FD] p-3 space-y-2 text-xs">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="inline-flex items-center gap-1.5 font-bold text-[#1E312B]">
+                                  <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-[#056DE8] text-[9.5px] font-bold text-white">
+                                    知
+                                  </span>
+                                  本版排法参考的知乎讨论与天气
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE4DE] bg-white px-2 py-0.5 text-[10px] text-[#45564F]">
+                                  <CloudSun className="h-3 w-3 shrink-0 text-[#2E7D6F]" />
+                                  {trip.weatherSummary || "出发日天气暂待核实"}
+                                </span>
+                              </div>
+                              <div className="space-y-1.5">
+                                {trip.evidence.slice(0, 3).map((ev, eIdx) => {
+                                  const isZhihu = ev.sourceType === "zhihu";
+                                  return (
+                                    <div
+                                      key={`${plan.id}-ev-${eIdx}`}
+                                      className="rounded-xl border border-[#E5ECF3] bg-white px-2.5 py-2"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <div className="flex min-w-0 items-center gap-1.5">
+                                          <span
+                                            className={`shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                                              isZhihu
+                                                ? "bg-[#E8F1FD] text-[#056DE8]"
+                                                : "bg-[#EBF4F0] text-[#226050]"
+                                            }`}
+                                          >
+                                            {isZhihu ? "知乎讨论" : "客观核验"}
+                                          </span>
+                                          <span className="truncate font-semibold text-[#242B28]">
+                                            {ev.title}
+                                          </span>
+                                        </div>
+                                        {ev.url && (
+                                          <a
+                                            href={ev.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#056DE8] underline"
+                                          >
+                                            原文
+                                            <ExternalLink className="h-3 w-3" />
+                                          </a>
+                                        )}
+                                      </div>
+                                      <p className="mt-1 line-clamp-2 text-[11px] text-[#5C6662]">
+                                        {ev.snippet}
+                                      </p>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
                         </div>
                         )}
 
@@ -2842,8 +2747,159 @@ export default function TripWorkspacePage() {
                           )}
                       </section>
                     );
-                  })
+                  })}
+                  </div>
                 )}
+
+                {/* 天气与知乎社区真实讨论依据（收至方案对比下方，默认单行折叠，点开看全部知乎讨论） */}
+                {trip.plans.length > 0 &&
+                  (() => {
+                    const zhihuEvCount = trip.evidence.filter(
+                      (e) => e.sourceType === "zhihu"
+                    ).length;
+                    const visibleEv = showAllEvidence
+                      ? trip.evidence
+                      : trip.evidence.slice(0, 3);
+                    return (
+                      <section className="rounded-2xl border border-[#D8E2EC] bg-gradient-to-br from-[#F4F8FC] via-[#FFFDF9] to-[#F3F8F5] px-4 py-3 shadow-[0_3px_14px_rgba(5,109,232,0.04)] space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#056DE8] text-[10.5px] font-bold text-white">
+                              知
+                            </span>
+                            <span className="font-bold text-[#1E312B]">
+                              全部知乎讨论与客观依据
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE4DE] bg-white/90 px-2 py-0.5 text-[10px] text-[#45564F]">
+                              <CloudSun className="h-3 w-3 shrink-0 text-[#2E7D6F]" />
+                              {trip.weatherSummary || "出发日天气暂待核实"}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowEvidence(!showEvidence)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D4DFEA] bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-[#056DE8] hover:bg-[#EEF5FD] cursor-pointer"
+                          >
+                            {zhihuEvCount > 0
+                              ? `${zhihuEvCount} 条知乎 · 共 ${trip.evidence.length} 条`
+                              : `参考依据 (${trip.evidence.length})`}
+                            {showEvidence ? (
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+                        {showEvidence && trip.evidence.length > 0 && (
+                          <div className="space-y-1.5 border-t border-dashed border-[#DFE5EB] pt-2 text-xs">
+                            {visibleEv.map((ev, idx) => {
+                              const isZhihu = ev.sourceType === "zhihu";
+                              return (
+                                <div
+                                  key={`${ev.title}-${idx}`}
+                                  className="rounded-xl border border-[#EAE5DA] bg-white/90 px-2.5 py-2"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex min-w-0 items-center gap-1.5">
+                                      <span
+                                        className={`shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                                          isZhihu
+                                            ? "bg-[#E8F1FD] text-[#056DE8]"
+                                            : "bg-[#EBF4F0] text-[#226050]"
+                                        }`}
+                                      >
+                                        {isZhihu ? "知乎讨论" : "客观核验"}
+                                      </span>
+                                      <span className="truncate font-semibold text-[#242B28]">
+                                        {ev.title}
+                                      </span>
+                                    </div>
+                                    {ev.url && (
+                                      <a
+                                        href={ev.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#056DE8] underline"
+                                      >
+                                        原文
+                                        <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                  <p className="mt-1 line-clamp-2 text-[11px] text-[#5C6662]">
+                                    {ev.snippet}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                            {trip.evidence.length > 3 && (
+                              <button
+                                type="button"
+                                onClick={() => setShowAllEvidence((v) => !v)}
+                                className="cursor-pointer text-[11px] font-medium text-[#2E7D6F] hover:underline"
+                              >
+                                {showAllEvidence
+                                  ? "收起，只看前 3 条"
+                                  : `展开其余 ${trip.evidence.length - 3} 条知乎与天气依据`}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })()}
+
+                {/* 全队公开「相处互补提示卡」（收至两套方案下方，不抢占首屏方案对比） */}
+                {(() => {
+                  const withPersona = trip.members.filter((m) => m.personaCard);
+                  if (withPersona.length < 2) return null;
+                  const uniqueTitles = Array.from(
+                    new Set(withPersona.map((m) => m.personaCard!.title))
+                  );
+                  const summaryText =
+                    uniqueTitles.length === 1
+                      ? `大家目前的公开节奏挺同频（都是「${uniqueTitles[0]}」），一起按松弛步调走就行，中途想加歇脚随时商量。`
+                      : `你们小队刚好有 ${uniqueTitles.length} 种互补节奏：${uniqueTitles.join(" + ")}。知伴把松紧与顺路餐点拆进了上面两版方案里，也可以分段各逛一会儿再准点汇合。`;
+                  return (
+                    <section className="rounded-[24px] border border-[#E5DDD0] bg-gradient-to-br from-[#FBF8F1] via-[#FFFDF9] to-[#EFF6F2] p-4 shadow-[0_4px_16px_rgba(36,77,67,0.04)]">
+                      <div className="flex items-start gap-3">
+                        <img
+                          src="/mascot/v7-poses/04_happy.png"
+                          alt="知伴"
+                          className="h-10 w-10 shrink-0 rounded-full border border-[#DFD5C2] bg-white object-cover object-top"
+                        />
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-editorial text-sm font-bold text-[#1B332B]">
+                              小队相处互补提示
+                            </span>
+                            <span className="rounded-full border border-[#D8E1DB] bg-white/90 px-2 py-0.5 text-[10px] font-medium text-[#3A685B]">
+                              仅基于公开偏好 · 不含私密底线
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[#46544E]">
+                            {summaryText}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {withPersona.map((m) => (
+                              <span
+                                key={`persona-${m.id}`}
+                                title={m.personaCard!.tagline}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#E2DACB] bg-white px-2.5 py-1 text-[11px] text-[#283B34]"
+                              >
+                                <span className="font-semibold">{m.name}</span>
+                                <span className="text-[#8B958F]">·</span>
+                                <span className="text-[#2E6B5C]">
+                                  {m.personaCard!.title}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })()}
 
                 {/* 酒店住宿与出发交通默认折叠收起，不冲淡核心方案对比与投票拍板 */}
                 {trip.plans.length > 0 && (

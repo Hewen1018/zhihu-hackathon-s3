@@ -222,9 +222,11 @@ export function SyncTripPrologue({
                     序章 · 一趟同行
                   </p>
 
-                  {/* 情绪主标题 */}
+                  {/* 情绪主标题（手机端逗号后主动换行，避免“群。”单独孤字掉行；桌面端保留一行） */}
                   <h1 className="font-editorial mt-3 text-[25px] leading-snug font-bold tracking-tight text-[#F6F3EB] sm:text-[29px]">
-                    最好的结伴，是不必硬撑着合群。
+                    最好的结伴，
+                    <br className="sm:hidden" />
+                    是不必硬撑着合群。
                   </h1>
 
                   {/* 痛点短叙事（只写情绪，不与下方 4 条能力文案重复） */}

@@ -522,7 +522,7 @@ export function FootprintAtlas({
     return { litProvinceCodes, demoProvinceCodes, cityPins };
   }, [endedJourneys, gzStats.lit, gzStats.total, njStats.lit, njStats.total, realLitCities, showDemo]);
 
-  const { totalLitCityCount, demoCountNote } = useMemo(() => {
+  const { totalLitCityCount, demoCountNote, hasOnlyDemoCities, hasDemoInCities } = useMemo(() => {
     const names = new Set<string>();
     const demoAdded: string[] = [];
     for (const c of realLitCities) names.add(c.replace(/市$/, "").trim());
@@ -534,9 +534,20 @@ export function FootprintAtlas({
       if (!names.has("广州")) demoAdded.push("广州");
       names.add("广州");
     }
+    const hasOnlyDemoCities =
+      realLitCities.size === 0 && demoAdded.length > 0;
     const note =
-      demoAdded.length > 0 ? `（含${demoAdded.join("、")}示例）` : "";
-    return { totalLitCityCount: names.size, demoCountNote: note };
+      demoAdded.length > 0
+        ? hasOnlyDemoCities
+          ? `（${demoAdded.join("、")}示例）`
+          : `（含${demoAdded.join("、")}示例）`
+        : "";
+    return {
+      totalLitCityCount: names.size,
+      demoCountNote: note,
+      hasOnlyDemoCities,
+      hasDemoInCities: demoAdded.length > 0,
+    };
   }, [gzStats.lit, njStats.lit, realLitCities, showDemo]);
 
   const filteredSpots = useMemo(() => {
@@ -1152,7 +1163,9 @@ export function FootprintAtlas({
           <div className="relative z-10 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6DFD1] bg-white/85 px-3 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-[#245F50] shadow-2xs backdrop-blur-xs">
               <Globe2 className="h-3 w-3" />
-              已点亮 {totalLitCityCount} 座城市{demoCountNote}
+              {hasOnlyDemoCities
+                ? `已点亮 ${totalLitCityCount} 座示例城市${demoCountNote}`
+                : `已点亮 ${totalLitCityCount} 座城市${demoCountNote}`}
             </span>
           </div>
           <h1 className="font-editorial relative z-10 mt-2 text-2xl font-bold tracking-tight text-[#1B332B] sm:text-[30px]">
@@ -1591,11 +1604,16 @@ export function FootprintAtlas({
                 <MapPin className="h-3.5 w-3.5" />
               </span>
             </div>
-            <p className="font-editorial mt-2 text-2xl font-bold text-[#173A30]">
-              {totalLitCityCount}
-              <span className="ml-1 font-sans text-xs font-medium text-[#527065]">
+            <p className="font-editorial mt-2 flex items-baseline gap-1 text-2xl font-bold text-[#173A30]">
+              <span>{totalLitCityCount}</span>
+              <span className="font-sans text-xs font-medium text-[#527065]">
                 座
               </span>
+              {hasDemoInCities && (
+                <span className="ml-0.5 rounded-full border border-[#BBD8C9] bg-white/85 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#2E6B5D]">
+                  {hasOnlyDemoCities ? "示例" : "含示例"}
+                </span>
+              )}
             </p>
             <p className="mt-1 truncate text-[11px] text-[#4E6E62]">
               覆盖 {analytics.provinceCount} 个省份 · 看地图
@@ -1616,11 +1634,16 @@ export function FootprintAtlas({
                 <Camera className="h-3.5 w-3.5" />
               </span>
             </div>
-            <p className="font-editorial mt-2 text-2xl font-bold text-[#193550]">
-              {analytics.totalPhotos}
-              <span className="ml-1 font-sans text-xs font-medium text-[#527392]">
+            <p className="font-editorial mt-2 flex items-baseline gap-1 text-2xl font-bold text-[#193550]">
+              <span>{analytics.totalPhotos}</span>
+              <span className="font-sans text-xs font-medium text-[#527392]">
                 张
               </span>
+              {analytics.samplePhotos > 0 && (
+                <span className="ml-0.5 rounded-full border border-[#BDD4E8] bg-white/85 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#2E6291]">
+                  {analytics.userPhotos === 0 ? "示例" : "含示例"}
+                </span>
+              )}
             </p>
             <p className="mt-1 truncate text-[11px] text-[#4C6D8C] group-hover:text-[#1D4E78]">
               去翻每日贴纸与感想 →

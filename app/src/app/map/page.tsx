@@ -5,6 +5,7 @@ import { readAllTrips } from "@/lib/store";
 import { resolveTripActor } from "@/lib/session";
 import { toPublicTripView } from "@/lib/privacy";
 import {
+  MapEmptyDemoButton,
   MapPageClient,
   type MapTripOption,
 } from "@/components/MapPageClient";
@@ -129,13 +130,16 @@ export default async function MapPage({
             <p className="mt-2.5 text-xs leading-relaxed text-[#5F6C66]">
               生成或确认行程方案后，这里会自动铺开水彩手账地图，到站可点亮、拍美食生成手账卡并勾选防漏清单。
             </p>
-            <Link
-              href="/start"
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#244D43] px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1B3C34]"
-            >
-              <Compass size={15} />
-              去发起一趟旅行
-            </Link>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              <MapEmptyDemoButton />
+              <Link
+                href="/start"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D4DFD8] bg-white px-5 py-2.5 text-xs font-semibold text-[#1D352D] transition hover:border-[#244D43]/40 hover:bg-[#F3F8F5]"
+              >
+                <Compass size={14} />
+                去发起一趟旅行
+              </Link>
+            </div>
           </div>
         )}
       </div>

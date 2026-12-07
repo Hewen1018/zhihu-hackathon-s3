@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Check, ChevronDown, CloudRain } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, CloudRain, Loader2, Map as MapIcon } from "lucide-react";
 import { useFoxCompanion } from "./FoxCompanionProvider";
 import { InteractivePlanMap } from "./InteractivePlanMap";
 import { RouteRibbon } from "./RouteRibbon";
@@ -269,5 +269,58 @@ export function MapPageClient({
         </div>
       )}
     </div>
+  );
+}
+
+/** 地图页空状态：一键生成独立杭州示例并直接展开水彩随行地图 */
+export function MapEmptyDemoButton() {
+  const router = useRouter();
+  const { say } = useFoxCompanion();
+  const [loading, setLoading] = useState(false);
+
+  async function handleOpenDemoMap() {
+    if (loading) return;
+    setLoading(true);
+    say("正在展开杭州 2 日示例随行地图，点圆点就能试着打卡点亮。", "welcome", {
+      speak: false,
+    });
+    try {
+      const res = await fetch("/api/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          preset: "hz-demo",
+          prefillAll: true,
+          isolated: true,
+          autoGenerate: true,
+        }),
+      });
+      const data = (await res.json()) as { trip?: { id: string } };
+      if (res.ok && data.trip?.id) {
+        router.push(`/map?tripId=${data.trip.id}`);
+        router.refresh();
+        return;
+      }
+    } catch {
+      // fallback below
+    }
+    setLoading(false);
+    router.push("/start");
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={loading}
+      onClick={() => void handleOpenDemoMap()}
+      className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-[#244D43] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1B3C34] disabled:opacity-60"
+    >
+      {loading ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <MapIcon className="h-3.5 w-3.5" />
+      )}
+      {loading ? "正在展开杭州地图..." : "看杭州示例地图"}
+    </button>
   );
 }
